@@ -1,0 +1,202 @@
+import { useState } from "react";
+import { encodeFunctionData, erc20Abi, formatUnits, isAddress, maxUint256, zeroAddress } from "viem";
+import { poolAbi, tokenAbi } from "../scripts/abis";
+import { pct } from "./Chart";
+import { type AssetSymbol, precision, type Snapshot, type Source } from "./market";
+import { decimal, units, useData, type useWallet } from "./network";
+export type Action =
+  "Supply" | "Withdraw" | "Deposit" | "Redeem" | "Borrow" | "Repay" | "Liquidate" | "Faucet";
+export type Order = { action: Action; symbol?: AssetSymbol };
+export function Ticket({
+  source: s,
+  order: { action, symbol = "WETH" },
+  state: m,
+  wallet: w,
+}: {
+  source: Source;
+  order: Order;
+  state: Snapshot;
+  wallet: ReturnType<typeof useWallet>;
+}) {
+  const [value, setValue] = useState("");
+  const [all, setAll] = useState(false);
+  const [target, setTarget] = useState<string>(s.d.unhealthy === zeroAddress ? "" : s.d.unhealthy);
+  const token = action === "Deposit" || action === "Redeem" ? symbol : "USDC";
+  const decimals = precision[token];
+  const asset = s.tokens[token];
+  const { client } = s.net;
+  const cap = {
+    Supply: m.stable,
+    Withdraw: m.supplied < m.market.cash ? m.supplied : m.market.cash,
+    Deposit: m[symbol].wallet,
+    Redeem: m[symbol].deposited,
+    Borrow: m.account?.available ?? 0n,
+    Repay: m.debt,
+    Liquidate: m.stable,
+    Faucet: 10000_000000n,
+  }[action];
+  let amount = 0n;
+  try {
+    amount = units(value, decimals);
+  } catch {
+    /* incomplete input */
+  }
+  const quote = useData(
+    async () =>
+      action === "Liquidate" && isAddress(target) && amount
+        ? client.readContract({
+            ...s.pool,
+            functionName: "previewLiquidation",
+            args: [target, s.tokens[symbol], amount],
+          })
+        : undefined,
+    target + amount,
+    12000,
+  );
+  const approved = action === "Repay" && all ? amount + amount / 10000n + 1n : amount;
+  const input = ["Deposit", "Supply", "Repay", "Liquidate"].includes(action);
+  const invalid = amount <= 0n || amount > cap || (action === "Liquidate" && !quote.data);
+  async function submit() {
+    if (!w.address || invalid) return;
+    const account = w.address;
+    const args = all && action === "Withdraw" && cap === m.supplied ? maxUint256 : approved;
+    await w.run(async () => {
+      if (action === "Faucet")
+        return w.send(
+          asset,
+          encodeFunctionData({ abi: tokenAbi, functionName: "mint", args: [account, amount] }),
+          "test token mint",
+        );
+      if (input) {
+        const allowance = await client.readContract({
+          address: asset,
+          abi: erc20Abi,
+          functionName: "allowance",
+          args: [account, s.d.pool],
+        });
+        if (allowance < approved)
+          await w.send(
+            asset,
+            encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [s.d.pool, approved] }),
+            "token approval",
+          );
+      }
+      const data =
+        action === "Deposit" || action === "Redeem"
+          ? encodeFunctionData({
+              abi: poolAbi,
+              functionName: action === "Deposit" ? "deposit" : "redeem",
+              args: [asset, amount],
+            })
+          : action === "Liquidate" && isAddress(target) && quote.data
+            ? encodeFunctionData({
+                abi: poolAbi,
+                functionName: "liquidate",
+                args: [target, s.tokens[symbol], amount, quote.data[1]],
+              })
+            : encodeFunctionData({
+                abi: poolAbi,
+                functionName:
+                  action === "Borrow"
+                    ? "borrow"
+                    : action === "Supply"
+                      ? "supply"
+                      : action === "Withdraw"
+                        ? "withdraw"
+                        : "repay",
+                args: [args],
+              });
+      return w.send(s.d.pool, data, action.toLowerCase());
+    });
+  }
+  return (
+    <>
+      {action === "Liquidate" && (
+        <label>
+          Borrower address
+          <input value={target} onChange={(e) => setTarget(e.target.value)} />
+        </label>
+      )}
+      <div className="row">
+        <label htmlFor="size">
+          {action === "Liquidate" ? "Maximum repayment" : "Amount"} · {token}
+        </label>
+        <button
+          className="link"
+          onClick={() => {
+            setValue(formatUnits(cap, decimals));
+            setAll(true);
+          }}
+        >
+          Max
+        </button>
+      </div>
+      <input
+        id="size"
+        inputMode="decimal"
+        placeholder="0.00"
+        value={value}
+        onChange={(e) => {
+          setValue(e.target.value);
+          setAll(false);
+        }}
+      />
+      <p>
+        {action === "Borrow"
+          ? "Available to borrow"
+          : action === "Repay"
+            ? "Current debt"
+            : action === "Redeem"
+              ? "Deposited"
+              : action === "Withdraw"
+                ? "Withdrawable"
+                : "Available"}{" "}
+        · {formatUnits(cap, decimals)} {token}
+      </p>
+      {value && (!amount || amount > cap) && (
+        <p role="alert">Enter a positive amount within the limit, up to {decimals} decimals.</p>
+      )}
+      {action === "Borrow" && m.account && (
+        <p>
+          Borrow APR {pct(m.market.borrowAPR)} · Estimated health after borrowing{" "}
+          {amount + m.debt ? decimal((m.account.threshold * 10n ** 18n) / (amount + m.debt), 18) : "∞"}.
+          Liquidation starts below 1.00.
+        </p>
+      )}
+      {action === "Supply" && (
+        <p>
+          Variable supply APR {pct(m.market.supplyAPR)}. Withdrawals depend on available liquidity.
+          Suppliers bear bad debt.
+        </p>
+      )}
+      {action === "Repay" && all && (
+        <p>
+          Pay off the debt. Approval includes a 0.01% interest buffer. Only the amount due transfers.
+        </p>
+      )}
+      {action === "Liquidate" && (
+        <p>
+          {quote.data
+            ? "Pay " +
+              formatUnits(quote.data[0], 6) +
+              " USDC for at least " +
+              formatUnits(quote.data[1], precision[symbol]) +
+              " " +
+              symbol
+            : quote.failure
+              ? "No eligible quote. Check the borrower, collateral and price feeds."
+              : "Choose an unhealthy borrower and enter an amount."}
+        </p>
+      )}
+      {input && (
+        <small>
+          Approve up to {formatUnits(approved, decimals)} {token} if needed. The pool transaction is
+          simulated before submission.
+        </small>
+      )}
+      <button className="primary full" disabled={invalid || !!w.pending || !!w.notice} onClick={submit}>
+        {w.pending || "Confirm " + action.toLowerCase()}
+      </button>
+    </>
+  );
+}
