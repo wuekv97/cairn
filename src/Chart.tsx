@@ -3,7 +3,10 @@ import { useState } from "react";
 import { Coin, Pixel } from "./Alpine";
 import type { Point, Snapshot } from "./market";
 import { decimal, liveTestnet, Modal } from "./network";
-export const pct = (v: bigint) => decimal(v, 16) + "%";
+export function pct(v: bigint) {
+  if (v > 0n && v < 10n ** 12n) return "<0.0001%";
+  return decimal(v, 16, v > 0n && v < 10n ** 14n ? 4 : 2) + "%";
+}
 export const usd = (v?: bigint) => (v === undefined ? "Unavailable" : "$" + decimal(v));
 const date = (t: number) =>
   new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });

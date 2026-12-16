@@ -101,6 +101,9 @@ test("Inspect history and explore the rate kink without changing the pool", asyn
   await expect(model.locator("dd").last()).toHaveText("68.00%");
   await slider.press("Home");
   await expect(model.locator("dd").last()).toHaveText("2.00%");
+  await expect(model.locator("dd").first()).toHaveText("0.00%");
+  await slider.press("ArrowRight");
+  await expect(model.locator("dd").first()).toHaveText("0.0002%");
   await model.getByRole("button", { name: /Use current/ }).click();
   await expect(model.locator("dd").last()).toHaveText("6.80%");
   await page.keyboard.press("Escape");
