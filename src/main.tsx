@@ -26,6 +26,10 @@ import { marketSource, precision, type Source, symbols } from "./market";
 import { decimal, Modal, short, useData, useWallet } from "./network";
 import { type Order, Ticket } from "./Order";
 
+import { hosted, NativeBalance, useReadWallet, WalletPicker } from "./readWallet";
+import { snapshot } from "./snapshot";
+import "./hosted.css";
+
 const pages = ["Overview", "Markets", "Portfolio", "Protocol"];
 function currentPage() {
   if (location.hash === "#/aave") return "Aave";
@@ -59,20 +63,45 @@ function CopyAddress({ value }: { value: string }) {
   );
 }
 
-function App({ s }: { s: Source }) {
-  const { d, net } = s;
+function LiveMarket({ s }: { s: Source }) {
+  const [version, setVersion] = useState(0);
+  const wallet = useWallet(s.net, () => setVersion((x) => x + 1));
+  return <App s={s} w={wallet} version={version} />;
+}
+function HostedMarket() {
+  const wallet = useReadWallet();
+  return <App w={wallet} version={0} />;
+}
+type Session =
+  | { s: Source; w: ReturnType<typeof useWallet>; version: number }
+  | { s?: undefined; w: ReturnType<typeof useReadWallet>; version: number };
+function App({ s, w, version }: Session) {
+  const d = hosted ? snapshot.deployment : s!.d;
+  const net = s?.net;
+  const reader = s ? undefined : w;
+  const networkName = hosted ? "Snapshot" : net!.chain.name;
+  const [sample, setSample] = useState(false);
   const [page, setPage] = useState(currentPage);
   const [modal, setModal] = useState<Order | "Wallet">();
-  const [version, setVersion] = useState(0);
-  const w = useWallet(net, () => setVersion((x) => x + 1));
   const {
-    data: m,
+    data: dynamic,
     refresh,
     failure,
-  } = useData(() => s.load(w.address), String(w.address), page === "Aave" ? 0 : 6000, version);
+  } = useData(
+    () => s!.load(w.address),
+    String(w.address),
+    hosted || page === "Aave" ? 0 : 6000,
+    version,
+  );
+  const m = hosted ? snapshot.sample : dynamic;
   const [intent, setIntent] = useState<Order>();
   const [networkOpen, setNetworkOpen] = useState(false);
   function open(order: Order | "Wallet") {
+    if (hosted && order !== "Wallet") {
+      if (order.action === "Faucet") return;
+      setModal(order);
+      return;
+    }
     setIntent(!w.address && order !== "Wallet" ? order : undefined);
     w.clear();
     setModal(w.address ? order : "Wallet");
@@ -96,12 +125,50 @@ function App({ s }: { s: Source }) {
     document.title = page === "Home" ? "Cairn" : page + " · Cairn";
   }, [page]);
   if (page === "Aave") return <AaveView home={() => go("Home")} />;
-  if (page === "Home") return <Landing go={go} m={m} error={failure} refresh={refresh} />;
+  const picker = reader && modal === "Wallet" && (
+    <WalletPicker
+      wallet={reader}
+      close={() => setModal(undefined)}
+      proceed={(preview) => {
+        setSample(preview);
+        setModal(undefined);
+        if (page === "Home") go("Overview");
+      }}
+    />
+  );
+  if (page === "Home")
+    return (
+      <>
+        <Landing
+          go={go}
+          m={m}
+          error={failure}
+          refresh={refresh}
+          wallet={
+            hosted && reader
+              ? {
+                  date: new Date(snapshot.timestamp * 1000).toLocaleDateString("en-GB", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                    timeZone: "UTC",
+                  }),
+                  label: reader.address ? short(reader.address) : "Connect wallet",
+                  open: () => open("Wallet"),
+                }
+              : undefined
+          }
+        />
+        {picker}
+      </>
+    );
+  const showPosition = !!w.address || (hosted && sample);
+  const historyOwner = hosted ? d.demo : w.address;
   const a = m?.account;
   const health = a ? (a.debt ? decimal(a.health, 18) : "∞") : "Unavailable";
   const account = w.address;
   const market = m?.market;
-  const explorer = net.chain.blockExplorers?.default.url;
+  const explorer = net?.chain.blockExplorers?.default.url;
   const positions = page === "Portfolio";
   return (
     <div className="app">
@@ -119,11 +186,11 @@ function App({ s }: { s: Source }) {
           <div className="wallet">
             <button
               className="chain"
-              aria-label={net.chain.name + " network details"}
+              aria-label={networkName + " network details"}
               onClick={() => setNetworkOpen(true)}
             >
-              <i className={"led" + (!m || failure ? " off" : "")} />
-              {net.chain.name} <ChevronDown />
+              <i className={"led" + (hosted || !m || failure ? " off" : "")} />
+              {networkName} <ChevronDown />
             </button>
             <button className="primary" onClick={() => open("Wallet")}>
               {account ? <span aria-hidden className="avatar" /> : <Wallet size={17} />}
@@ -183,17 +250,46 @@ function App({ s }: { s: Source }) {
               </>
             )}
             {positions &&
-              (!account ? (
+              (!showPosition ? (
                 <section className="panel disconnected">
                   <img alt="" src="/mark.svg" width="48" />
-                  <h2>Connect to view your positions</h2>
-                  <p>Inspect collateral, outstanding debt and available credit.</p>
+                  <h2>{hosted ? "Connect to view your wallet" : "Connect to view your positions"}</h2>
+                  <p>
+                    {hosted
+                      ? "Read your native balance or explore a separate sample account."
+                      : "Inspect collateral, outstanding debt and available credit."}
+                  </p>
                   <button className="primary" onClick={() => open("Wallet")}>
                     Connect wallet
                   </button>
+                  {hosted && (
+                    <button className="link" onClick={() => setSample(true)}>
+                      Preview without wallet
+                    </button>
+                  )}
                 </section>
               ) : (
                 <>
+                  {reader && (
+                    <>
+                      {reader.address && (
+                        <section className="panel native-wallet">
+                          <div>
+                            <h2>Connected wallet</h2>
+                            <p className="hash">{reader.address}</p>
+                          </div>
+                          <NativeBalance wallet={reader} />
+                        </section>
+                      )}
+                      <div className="example-heading">
+                        <h2>Sample position</h2>
+                        <p>
+                          Sample account {short(d.demo)} · These test amounts are separate from your
+                          wallet.
+                        </p>
+                      </div>
+                    </>
+                  )}
                   <section className="halves positions">
                     <div className="panel">
                       <div className="row">
@@ -221,8 +317,8 @@ function App({ s }: { s: Source }) {
                       <strong className="big">{health}</strong>
                       {a && <Meter value={a.health / 3n} mark={10n ** 18n / 3n} />}
                       <p>
-                        Below 1.00, anyone can liquidate your collateral. This value changes with prices
-                        and interest.
+                        Below 1.00, collateral may be liquidated. This value changes with prices and
+                        interest.
                       </p>
                       <hr />
                       <div className="row">
@@ -231,24 +327,32 @@ function App({ s }: { s: Source }) {
                       </div>
                     </div>
                   </section>
-                  <div className="row sub mint">
-                    <h2>Wallet · {usd(m.stable)} USDC</h2>
-                    <div className="actions">
-                      <button onClick={() => open({ action: "Faucet" })}>Mint test USDC</button>
-                      {symbols.map((symbol) => (
-                        <button key={symbol} onClick={() => open({ action: "Faucet", symbol })}>
-                          Mint test {symbol}
-                        </button>
-                      ))}
+                  {!hosted && (
+                    <div className="row sub mint">
+                      <h2>Wallet · {usd(m.stable)} USDC</h2>
+                      <div className="actions">
+                        <button onClick={() => open({ action: "Faucet" })}>Mint test USDC</button>
+                        {symbols.map((symbol) => (
+                          <button key={symbol} onClick={() => open({ action: "Faucet", symbol })}>
+                            Mint test {symbol}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </>
               ))}
-            {page !== "Protocol" && (!positions || account) && (
+            {page !== "Protocol" && (!positions || showPosition) && (
               <>
                 {page !== "Markets" && (
                   <div className="row sub">
-                    <h2>{positions ? "Your collateral" : "Collateral assets"}</h2>
+                    <h2>
+                      {positions
+                        ? hosted
+                          ? "Sample collateral"
+                          : "Your collateral"
+                        : "Collateral assets"}
+                    </h2>
                     {page === "Overview" && (
                       <button className="link" onClick={() => go("Markets")}>
                         View markets <Pixel name="arrow" />
@@ -260,8 +364,8 @@ function App({ s }: { s: Source }) {
                   <div className="asset heading">
                     <span>Asset</span>
                     <span>Oracle price</span>
-                    <span>{positions ? "Your deposits" : "Max LTV"}</span>
-                    <span>{positions ? "Wallet" : "Liquidation LTV"}</span>
+                    <span>{positions ? (hosted ? "Sample deposits" : "Your deposits") : "Max LTV"}</span>
+                    <span>{positions ? (hosted ? "Sample wallet" : "Wallet") : "Liquidation LTV"}</span>
                     <span>Bonus</span>
                   </div>
                   {symbols.map((symbol) => {
@@ -291,7 +395,9 @@ function App({ s }: { s: Source }) {
                           )}
                         </div>
                         <div>
-                          <small>{positions ? "Wallet" : "Liquidation LTV"}</small>
+                          <small>
+                            {positions ? (hosted ? "Sample wallet" : "Wallet") : "Liquidation LTV"}
+                          </small>
                           {positions ? formatUnits(r.wallet, precision[symbol]) : pct(r.risk.threshold)}
                         </div>
                         <div>
@@ -313,18 +419,18 @@ function App({ s }: { s: Source }) {
                 </div>
               </>
             )}
-            {page === "Overview" && account && (
+            {page === "Overview" && showPosition && (
               <section className="summary panel">
                 <div>
-                  <span>Your supply</span>
+                  <span>{hosted ? "Sample supply" : "Your supply"}</span>
                   <strong>{usd(m.supplied)}</strong>
                 </div>
                 <div>
-                  <span>Your loan</span>
+                  <span>{hosted ? "Sample loan" : "Your loan"}</span>
                   <strong>{usd(m.debt)}</strong>
                 </div>
                 <div>
-                  <span>Available to borrow</span>
+                  <span>{hosted ? "Sample credit" : "Available to borrow"}</span>
                   <strong>{usd(a?.available)}</strong>
                 </div>
                 <div className="actions">
@@ -449,15 +555,17 @@ function App({ s }: { s: Source }) {
                 </div>
               </>
             )}
-            {(page === "Protocol" || (positions && account)) && (
+            {(page === "Protocol" || (positions && showPosition)) && (
               <>
-                <h2 className="sub">Recent transactions</h2>
+                <h2 className="sub">{hosted ? "Sample transactions" : "Recent transactions"}</h2>
                 <p>Up to 30 events in the last 9,000 blocks.</p>
                 <section className="panel">
                   {!m.logs
                     ? "History unavailable."
                     : m.logs.activity
-                        .filter((e) => !positions || e.user.toLowerCase() === account?.toLowerCase())
+                        .filter(
+                          (e) => !positions || e.user.toLowerCase() === historyOwner?.toLowerCase(),
+                        )
                         .slice(0, 30)
                         .map((e) => (
                           <div className="row event" key={e.hash + e.name}>
@@ -477,20 +585,31 @@ function App({ s }: { s: Source }) {
                         ))}
                   {m.logs &&
                     !m.logs.activity.some(
-                      (e) => !positions || e.user.toLowerCase() === account?.toLowerCase(),
+                      (e) => !positions || e.user.toLowerCase() === historyOwner?.toLowerCase(),
                     ) &&
                     "No recent transactions."}
                 </section>
               </>
             )}
-            <footer className="row">
+            <footer className={hosted ? "row sample-footer" : "row"}>
               <button className="link" onClick={() => setNetworkOpen(true)}>
-                Block {String(m.head)} <ChevronDown />
+                {hosted ? "Snapshot · " : ""}Block {String(m.head)} <ChevronDown />
               </button>
-              <button className="link" onClick={refresh}>
-                <RefreshCw />
-                Refresh
-              </button>
+              {hosted ? (
+                reader?.address ? (
+                  <button className="link" onClick={() => void reader.refresh()}>
+                    <RefreshCw />
+                    Refresh wallet
+                  </button>
+                ) : (
+                  <span>Read only</span>
+                )
+              ) : (
+                <button className="link" onClick={refresh}>
+                  <RefreshCw />
+                  Refresh
+                </button>
+              )}
             </footer>
           </>
         )}
@@ -500,14 +619,14 @@ function App({ s }: { s: Source }) {
           <dl>
             <div>
               <dt>Network</dt>
-              <dd>{net.chain.name}</dd>
+              <dd>{hosted ? "Anvil snapshot" : networkName}</dd>
             </div>
             <div>
               <dt>Chain ID</dt>
-              <dd>{net.chain.id}</dd>
+              <dd>{d.chainId}</dd>
             </div>
             <div>
-              <dt>Latest block</dt>
+              <dt>{hosted ? "Captured block" : "Latest block"}</dt>
               <dd>{m ? String(m.head) : "Unavailable"}</dd>
             </div>
             <div>
@@ -515,7 +634,16 @@ function App({ s }: { s: Source }) {
               <dd>{d.mockFeeds ? "Simulated" : "Chainlink"}</dd>
             </div>
           </dl>
-          <p>Only test tokens are supported. They have no monetary value.</p>
+          {hosted ? (
+            <p>
+              Captured on{" "}
+              {new Date(snapshot.timestamp * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC.
+              Rates, test balances and activity are fixed at this block. Only your connected wallet’s
+              native balance is read from its network. Signing and transactions are disabled.
+            </p>
+          ) : (
+            <p>Only test tokens are supported. They have no monetary value.</p>
+          )}
           <button
             className="full"
             onClick={() => {
@@ -527,7 +655,8 @@ function App({ s }: { s: Source }) {
           </button>
         </Modal>
       )}
-      {modal && (
+      {picker}
+      {modal && !(hosted && modal === "Wallet") && (
         <Modal
           busy={!!w.pending}
           close={() => setModal(undefined)}
@@ -539,58 +668,59 @@ function App({ s }: { s: Source }) {
               : modal.action + " " + (modal.symbol ?? "USDC")
           }
         >
-          {modal === "Wallet" ? (
-            account ? (
-              <>
-                <div className="row address">
-                  <span className="avatar" />
-                  <p className="hash">{account}</p>
-                  <CopyAddress value={account} />
-                </div>
-                <button
-                  className="full"
-                  onClick={() => {
-                    w.disconnect();
-                    setModal(undefined);
-                  }}
-                >
-                  Disconnect
-                </button>
-              </>
-            ) : (
-              <>
-                <div className="wallet-art">
-                  <Mountain compact />
-                </div>
-                <p>
-                  {net.demo
-                    ? "This local market uses test tokens and simulated prices. Choose a wallet to continue."
-                    : "Connect on Base Sepolia with test tokens only."}
-                </p>
-                {net.demo && (
+          {modal === "Wallet"
+            ? !hosted &&
+              s &&
+              (account ? (
+                <>
+                  <div className="row address">
+                    <span className="avatar" />
+                    <p className="hash">{account}</p>
+                    <CopyAddress value={account} />
+                  </div>
                   <button
-                    className="primary full"
-                    onClick={async () => {
-                      if (await w.connect(false)) setModal(intent);
+                    className="full"
+                    onClick={() => {
+                      w.disconnect();
+                      setModal(undefined);
                     }}
                   >
-                    <img width="32" height="32" alt="" src="/mark.svg" />
-                    Use local wallet
+                    Disconnect
                   </button>
-                )}
-                <button
-                  className="full"
-                  onClick={async () => {
-                    if (await w.connect(true)) setModal(intent);
-                  }}
-                >
-                  <Wallet /> Browser wallet
-                </button>
-              </>
-            )
-          ) : (
-            !w.notice && m && <Ticket source={s} order={modal} state={m} wallet={w} />
-          )}
+                </>
+              ) : (
+                <>
+                  <div className="wallet-art">
+                    <Mountain compact />
+                  </div>
+                  <p>
+                    {s.net.demo
+                      ? "This local market uses test tokens and simulated prices. Choose a wallet to continue."
+                      : "Connect on Base Sepolia with test tokens only."}
+                  </p>
+                  {s.net.demo && (
+                    <button
+                      className="primary full"
+                      onClick={async () => {
+                        if (await w.connect(false)) setModal(intent);
+                      }}
+                    >
+                      <img width="32" height="32" alt="" src="/mark.svg" />
+                      Use local wallet
+                    </button>
+                  )}
+                  <button
+                    className="full"
+                    onClick={async () => {
+                      if (await w.connect(true)) setModal(intent);
+                    }}
+                  >
+                    <Wallet /> Browser wallet
+                  </button>
+                </>
+              ))
+            : !w.notice &&
+              m && <Ticket live={s ? { source: s, wallet: w } : undefined} order={modal} state={m} />}
           {w.status}
           {w.notice && (
             <button className="primary full" onClick={() => setModal(undefined)}>
@@ -639,7 +769,7 @@ function Site() {
   useEffect(() => {
     if (!source) document.title = page === "Aave" ? "Aave V3 position check · Cairn" : "Cairn";
   }, [source, page]);
-  if (!standalone && source) return <App s={source} />;
+  if (!standalone && source) return <LiveMarket s={source} />;
   if (page === "Aave") return <AaveView home={() => navigate("Home")} />;
   if (standalone || source === null) return <Landing go={navigate} standalone />;
   return (
@@ -648,4 +778,4 @@ function Site() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<Site />);
+createRoot(document.getElementById("root")!).render(hosted ? <HostedMarket /> : <Site />);

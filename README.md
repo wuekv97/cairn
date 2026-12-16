@@ -8,11 +8,15 @@ A single USDC liquidity pool with overcollateralized loans against WETH and WBTC
 
 **Review build for test assets only.** This screenshot shows transactions on a disposable Anvil chain with deliberately simulated prices. All three tokens are freely mintable. No public deployment or professional audit is claimed.
 
+## Explore the full app without transactions
+
+Run `npm ci` and `VITE_WALLET_READONLY=true npm run build` to produce the [hosted wallet preview](docs/hosted.md). Serve `dist` at the site root. The landing calculator and four dashboard pages use a captured Anvil market. **Connect wallet** lets you select an injected provider to view your real address, network and native balance. **Preview without wallet** opens the same sample portfolio and order forms. All amounts in the market and order previews belong to the sample. This build cannot request signatures or send transactions.
+
 ## Check a position on Base
 
 The [read-only Aave V3 view](docs/aave.md) works independently of the Cairn test pool. Enter a public address at `/#/aave` to see collateral, debt and liquidation risk at one Base mainnet block. Only an explicit check sends the address to the displayed RPC provider. The view requires no wallet connection or transaction.
 
-For a static build run `npm ci` and `VITE_READ_ONLY=true npm run build`. The output excludes the deployment manifest. A normal local demo also links to the check from the landing page and Portfolio.
+For the standalone Aave page only, run `npm ci` and `VITE_READ_ONLY=true npm run build`. The output excludes the deployment manifest. A normal local demo also links to the check from the landing page and Portfolio.
 
 ## Run a market
 

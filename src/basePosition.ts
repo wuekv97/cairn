@@ -1,4 +1,6 @@
-import { type Address, createPublicClient, http, maxUint256, parseAbi } from "viem";
+import { type Address, createClient, http, maxUint256, parseAbi } from "viem";
+
+import { getBlockNumber, getChainId, readContract } from "viem/actions";
 
 // Aave DAO address book, AaveV3Base.POOL. This proxy is independent of every
 // Cairn deployment and has only a view function in this client.
@@ -20,7 +22,7 @@ export class WrongNetwork extends Error {}
 
 export async function readPosition(address: Address, signal: AbortSignal) {
   if (!rpc) throw Error();
-  const client = createPublicClient({
+  const client = createClient({
     cacheTime: 0,
     ccipRead: false,
     transport: http(rpc.href, {
@@ -36,10 +38,10 @@ export async function readPosition(address: Address, signal: AbortSignal) {
     }),
   });
   // Confirm Base before disclosing the address. No wallet access or subscriptions.
-  if ((await client.getChainId()) !== 8453) throw new WrongNetwork();
-  const block = await client.getBlockNumber();
+  if ((await getChainId(client)) !== 8453) throw new WrongNetwork();
+  const block = await getBlockNumber(client);
   signal.throwIfAborted();
-  const [collateral, debt, available, threshold, ltv, health] = await client.readContract({
+  const [collateral, debt, available, threshold, ltv, health] = await readContract(client, {
     address: pool,
     abi,
     functionName: "getUserAccountData",

@@ -1,4 +1,4 @@
-import { Minus, Pause, Play, Plus } from "lucide-react";
+import { Minus, Pause, Play, Plus, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AaveLink } from "./Aave";
 import { Brand, Coin, Grove, Mountain, Pixel } from "./Alpine";
@@ -107,7 +107,8 @@ function Planner({ m, go }: { m?: Snapshot; go: (p: string) => void }) {
         <strong aria-live="polite">{valid && estimate !== undefined ? usd(estimate) : "—"}</strong>
       </div>
       <p>
-        Simple interest at the current rate, before fees and losses. The actual rate varies with demand.
+        Simple interest at the displayed rate, before fees and losses. The actual rate varies with
+        demand.
       </p>
       <button className="primary full" onClick={() => go(borrow ? "Markets" : "Overview")}>
         {borrow ? "See collateral terms" : "View the pool"} <Pixel name="arrow" />
@@ -116,6 +117,7 @@ function Planner({ m, go }: { m?: Snapshot; go: (p: string) => void }) {
   );
 }
 export function Landing({
+  wallet,
   standalone = false,
   go,
   m,
@@ -123,6 +125,7 @@ export function Landing({
   refresh,
 }: {
   standalone?: boolean;
+  wallet?: { date: string; label: string; open: () => void };
   go: (page: string) => void;
   m?: Snapshot;
   error?: string;
@@ -164,9 +167,22 @@ export function Landing({
           <a href="#guide">{standalone ? "How it works" : "Calculator"}</a>
           <a href="#faq">FAQ</a>
         </nav>
-        <button className="primary launch" onClick={launch}>
-          {launchText} <Pixel name="up" />
-        </button>
+        <div className="actions">
+          {wallet && (
+            <button
+              className="home-wallet"
+              onClick={wallet.open}
+              aria-label={wallet.label}
+              title={wallet.label}
+            >
+              <Wallet aria-hidden="true" />
+              <span>{wallet.label}</span>
+            </button>
+          )}
+          <button className="primary launch" onClick={launch}>
+            {launchText} <Pixel name="up" />
+          </button>
+        </div>
       </header>
       <main>
         <div className="vista">
@@ -270,13 +286,21 @@ export function Landing({
           </>
         ) : (
           <>
-            <section id="market" aria-label="Current USDC rates and collateral terms">
+            <section
+              id="market"
+              aria-label={
+                wallet
+                  ? "Sample USDC rates and collateral terms"
+                  : "Current USDC rates and collateral terms"
+              }
+            >
               <div className="wrap">
                 {error && (
                   <p className="warning" role="alert">
                     {error} {refresh && <button onClick={refresh}>Retry</button>}
                   </p>
                 )}
+                {wallet && <p className="sample-rates">Sample market · {wallet.date}</p>}
                 <dl className="figures">
                   {[
                     ["USDC supply APR", market && pct(market.supplyAPR)],

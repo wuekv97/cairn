@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 export default defineConfig(({ mode }) => {
-  const readonly = loadEnv(mode, process.cwd()).VITE_READ_ONLY === "true";
+  const env = loadEnv(mode, process.cwd());
+  const readonly = env.VITE_READ_ONLY === "true" || env.VITE_WALLET_READONLY === "true";
   return {
     plugins: [
       react(),

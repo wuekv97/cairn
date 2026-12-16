@@ -5,24 +5,39 @@ import { Coin } from "./Alpine";
 import { pct } from "./Chart";
 import { type AssetSymbol, precision, type Snapshot, type Source } from "./market";
 import { decimal, units, useData, type useWallet } from "./network";
+import { hosted } from "./readWallet";
+import { snapshot } from "./snapshot";
+
+// The pool quote at maxUint256 already incorporates the close factor and available collateral.
+function preview(symbol: AssetSymbol, target: string, amount: bigint) {
+  const [limit, maxSeize] = snapshot.limits[symbol];
+  const { price, risk } = snapshot.sample[symbol];
+  const paid = amount < limit ? amount : limit;
+  const wad = 10n ** 18n;
+  const units = (paid * 10n ** BigInt(precision[symbol]) * (wad + risk.bonus)) / (price * wad);
+  const valid = target.toLowerCase() === snapshot.deployment.unhealthy.toLowerCase() && units > 0n;
+  return {
+    data: valid ? ([paid, units < maxSeize ? units : maxSeize] as const) : undefined,
+    failure: !!amount && !valid,
+  };
+}
 export type Action =
   "Supply" | "Withdraw" | "Deposit" | "Redeem" | "Borrow" | "Repay" | "Liquidate" | "Faucet";
 export type Order = { action: Action; symbol?: AssetSymbol };
 export function Ticket({
-  source: s,
+  live,
   order,
   state: m,
-  wallet: w,
 }: {
-  source: Source;
+  live?: { source: Source; wallet: ReturnType<typeof useWallet> };
   order: Order;
   state: Snapshot;
-  wallet: ReturnType<typeof useWallet>;
 }) {
   const { action, symbol = "WETH" } = order;
   const [value, setValue] = useState("");
   const [all, setAll] = useState(false);
-  const [target, setTarget] = useState<string>(s.d.unhealthy === zeroAddress ? "" : s.d.unhealthy);
+  const borrower = hosted ? snapshot.deployment.unhealthy : live!.source.d.unhealthy;
+  const [target, setTarget] = useState<string>(borrower === zeroAddress ? "" : borrower);
   const token =
     action === "Faucet"
       ? (order.symbol ?? "USDC")
@@ -30,8 +45,7 @@ export function Ticket({
         ? symbol
         : "USDC";
   const decimals = precision[token];
-  const asset = s.tokens[token];
-  const { client } = s.net;
+
   const cap = {
     Supply: m.stable,
     Withdraw: m.supplied < m.market.cash ? m.supplied : m.market.cash,
@@ -48,23 +62,38 @@ export function Ticket({
   } catch {
     /* incomplete input */
   }
-  const quote = useData(
+  const dynamic = useData(
     async () =>
-      action === "Liquidate" && isAddress(target) && amount
-        ? client.readContract({
-            ...s.pool,
+      !hosted && live && action === "Liquidate" && isAddress(target) && amount
+        ? live.source.net.client.readContract({
+            ...live.source.pool,
             functionName: "previewLiquidation",
-            args: [target, s.tokens[symbol], amount],
+            args: [target, live.source.tokens[symbol], amount],
           })
         : undefined,
     target + ":" + String(amount),
-    12000,
+    hosted ? 0 : 12000,
   );
+  const quote = hosted ? preview(symbol, target, amount) : dynamic;
+  const after = {
+    Supply: m.supplied + amount,
+    Withdraw: m.supplied - amount,
+    Deposit: m[symbol].deposited + amount,
+    Redeem: m[symbol].deposited - amount,
+    Borrow: m.debt + amount,
+    Repay: m.debt - amount,
+    Liquidate: undefined,
+    Faucet: undefined,
+  }[action];
   const approved = action === "Repay" && all ? amount + amount / 10000n + 1n : amount;
   const input = ["Deposit", "Supply", "Repay", "Liquidate"].includes(action);
   const invalid =
     amount <= 0n || amount > cap || (action === "Liquidate" && (!quote.data || !!quote.failure));
   async function submit() {
+    if (hosted || !live) return;
+    const { source: s, wallet: w } = live;
+    const asset = s.tokens[token];
+    const { client } = s.net;
     if (!w.address || invalid) return;
     const account = w.address;
     const args = all && action === "Withdraw" && cap === m.supplied ? maxUint256 : approved;
@@ -119,10 +148,11 @@ export function Ticket({
   }
   return (
     <>
+      {hosted && <p className="sample-note">Preview only · Amounts use the sample account.</p>}
       {action === "Liquidate" && (
         <label>
           Borrower address
-          <input value={target} onChange={(e) => setTarget(e.target.value)} />
+          <input value={target} readOnly={hosted} onChange={(e) => setTarget(e.target.value)} />
         </label>
       )}
       <div className="row">
@@ -189,8 +219,8 @@ export function Ticket({
       )}
       {action === "Redeem" && m.debt > 0n && (
         <p>
-          Max selects your entire deposit. The pool rejects withdrawals that leave insufficient
-          collateral for your debt.
+          Max selects the entire deposit. The pool rejects withdrawals that leave insufficient collateral
+          for the outstanding debt.
         </p>
       )}
       {action === "Supply" && (
@@ -204,7 +234,7 @@ export function Ticket({
           <p>Withdrawals depend on available liquidity. Suppliers bear bad debt.</p>
         </>
       )}
-      {action === "Repay" && all && (
+      {!hosted && action === "Repay" && all && (
         <p>
           Pay off the debt. Approval includes a 0.01% interest buffer. Only the amount due transfers.
         </p>
@@ -219,19 +249,51 @@ export function Ticket({
               " " +
               symbol
             : quote.failure
-              ? "No eligible quote. Check the borrower, collateral and price feeds."
+              ? hosted
+                ? "The sample borrower only has WBTC collateral. Choose Liquidate WBTC."
+                : "No eligible quote. Check the borrower, collateral and price feeds."
               : "Choose an unhealthy borrower and enter an amount."}
         </p>
       )}
-      {input && (
+      {!hosted && input && (
         <small>
           Approve up to {formatUnits(approved, decimals)} {token} if needed. The pool transaction is
           simulated before submission.
         </small>
       )}
-      <button className="primary full" disabled={invalid || !!w.pending || !!w.notice} onClick={submit}>
-        {w.pending || "Confirm " + action.toLowerCase()}
-      </button>
+      {hosted ? (
+        <>
+          {!invalid && after !== undefined && (
+            <dl>
+              <div>
+                <dt>
+                  {action === "Borrow" || action === "Repay"
+                    ? "Estimated debt"
+                    : action === "Deposit" || action === "Redeem"
+                      ? "Estimated collateral"
+                      : "Estimated supply"}
+                </dt>
+                <dd>
+                  {formatUnits(after, decimals)} {token}
+                </dd>
+              </div>
+            </dl>
+          )}
+          <button className="primary full" disabled>
+            Transactions disabled
+          </button>
+        </>
+      ) : (
+        live && (
+          <button
+            className="primary full"
+            disabled={invalid || !!live.wallet.pending || !!live.wallet.notice}
+            onClick={submit}
+          >
+            {live.wallet.pending || "Confirm " + action.toLowerCase()}
+          </button>
+        )
+      )}
     </>
   );
 }

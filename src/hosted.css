@@ -1,0 +1,114 @@
+.landing .home-wallet {
+  height: 48px;
+  padding: 0 20px;
+  font-size: 15px;
+  background: transparent;
+  border-color: #9faa94;
+}
+.landing .home-wallet:hover {
+  background: #fffaf0;
+}
+.sample-rates {
+  color: #d3e6d9;
+  margin-bottom: 20px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.native-wallet {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+}
+.native-wallet .hash {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.native-account dd {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.native-account dt {
+  flex-shrink: 0;
+}
+.example-heading {
+  margin: 30px 0 18px;
+}
+.example-heading p {
+  margin-top: 8px;
+  color: var(--muted);
+}
+.wallet-choice {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-height: 48px;
+  height: auto;
+}
+dialog .sample-note {
+  background: #edf1e8;
+  color: var(--ink);
+  padding: 10px 12px;
+  border-radius: 6px;
+}
+.landing .home-wallet svg {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .landing .home-wallet {
+    width: 48px;
+    padding: 0;
+  }
+  .landing .home-wallet span {
+    display: none;
+  }
+  .landing .home-wallet svg {
+    display: block;
+    width: 19px;
+    height: 19px;
+  }
+}
+@media (max-width: 850px) {
+  .landing .home-wallet {
+    width: 43px;
+    height: 43px;
+  }
+}
+@media (max-width: 680px) {
+  .landing .home-wallet {
+    width: 41px;
+    height: 41px;
+  }
+}
+@media (max-width: 390px) {
+  .landing .home-wallet + .launch {
+    gap: 7px;
+    padding: 0 10px;
+  }
+  .app .sample-footer {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .app .sample-footer .link {
+    font-size: 12px;
+    gap: 4px;
+  }
+}
+@media (max-width: 850px) {
+  .native-wallet {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+@media (max-width: 350px) {
+  .landing .home-wallet + .launch .pixel {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .native-wallet .hash {
+    margin-bottom: 0;
+  }
+  .native-wallet .native-account {
+    margin-top: 0;
+  }
+}

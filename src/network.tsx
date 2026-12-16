@@ -21,6 +21,7 @@ declare global {
   }
 }
 export function network(id: number, localId: number, port: number, rpc?: string) {
+  if (import.meta.env.VITE_WALLET_READONLY === "true") throw Error("Read-only build.");
   const local = id === localId;
   const url = local ? "http://127.0.0.1:" + port : rpc;
   const chain = local
@@ -93,6 +94,7 @@ export function useWallet(net: Network, refresh: () => void) {
     };
   }, [injected]);
   async function connect(browser: boolean) {
+    if (import.meta.env.VITE_WALLET_READONLY === "true") throw Error("Read-only build.");
     clear();
     try {
       if (!browser && !demo) throw Error("Demo signing requires a local chain and loopback origin.");
@@ -116,6 +118,7 @@ export function useWallet(net: Network, refresh: () => void) {
     }
   }
   function signer() {
+    if (import.meta.env.VITE_WALLET_READONLY === "true") throw Error("Read-only build.");
     if (!address || (!injected && !demo)) throw Error("Connect a wallet to continue.");
     return createWalletClient({
       chain,
@@ -124,6 +127,7 @@ export function useWallet(net: Network, refresh: () => void) {
     });
   }
   async function send(to: Address, data: Hex, label: string) {
+    if (import.meta.env.VITE_WALLET_READONLY === "true") throw Error("Read-only build.");
     const wallet = signer();
     if ((await wallet.getChainId()) !== chain.id || (await client.getChainId()) !== chain.id)
       throw Error("Switch your wallet to " + chain.name + ".");
