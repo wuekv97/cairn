@@ -24,7 +24,8 @@ scratch=$(mktemp -d .local/cairn.XXXXXXXX)
 manifest=public/deployment.json
 if [[ -f "$manifest" ]]; then cp "$manifest" "$scratch/saved"; fi
 cleanup() {
-  trap - EXIT INT TERM
+  trap - EXIT
+  trap '' HUP INT TERM
   for pid in "${vite_pid:-}" "${anvil_pid:-}"; do
     if [[ -n "$pid" ]]; then
       kill -TERM "$pid" 2>/dev/null || true
@@ -39,6 +40,7 @@ cleanup() {
   rmdir "$scratch"
 }
 trap cleanup EXIT
+trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 origin="http://127.0.0.1:$VITE_PORT"
