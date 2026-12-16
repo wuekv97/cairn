@@ -9,12 +9,21 @@ import {
   defineChain,
   type EIP1193Provider,
   formatUnits,
+  getAddress,
   type Hex,
   http,
+  isAddress,
   parseUnits,
+  toHex,
+  zeroAddress,
 } from "viem";
-import { arbitrumSepolia, baseSepolia } from "viem/chains";
+import { baseSepolia } from "viem/chains";
+import { fieldnetId, fieldnetName, fieldnetWalletUrl } from "./deployment";
 
+export const liveTestnet = import.meta.env.VITE_LIVE_TESTNET === "true";
+export const fieldnet = import.meta.env.VITE_FIELDNET === "true";
+
+declare const __CAIRN_RPC__: string;
 declare global {
   interface Window {
     ethereum?: EIP1193Provider;
@@ -22,24 +31,37 @@ declare global {
 }
 export function network(id: number, localId: number, port: number, rpc?: string) {
   if (import.meta.env.VITE_WALLET_READONLY === "true") throw Error("Read-only build.");
-  const local = id === localId;
-  const url = local ? "http://127.0.0.1:" + port : rpc;
-  const chain = local
+  const local = !liveTestnet && id === localId;
+  const url = liveTestnet ? __CAIRN_RPC__ : local ? "http://127.0.0.1:" + port : rpc;
+  const chain = fieldnet
     ? defineChain({
-        id,
-        name: "Anvil",
-        nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
-        rpcUrls: { default: { http: [url!] } },
+        id: fieldnetId,
+        name: fieldnetName,
+        nativeCurrency: { name: "Test Ether", symbol: "TETH", decimals: 18 },
+        rpcUrls: { default: { http: [fieldnetWalletUrl] } },
       })
-    : [baseSepolia, arbitrumSepolia].find((c) => c.id === id);
-  if (!chain) throw Error("Unsupported chain. Check deployment.json.");
+    : local
+      ? defineChain({
+          id,
+          name: "Anvil",
+          nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+          rpcUrls: { default: { http: [url!] } },
+        })
+      : baseSepolia;
+  if (chain.id !== id) throw Error("Unsupported chain. Check deployment.json.");
   const client = createPublicClient({
     chain,
-    transport: http(url, { timeout: 6000, retryCount: 1, batch: true }),
-    pollingInterval: 500,
+    ccipRead: false,
+    transport: http(url, {
+      timeout: 8500,
+      retryCount: 1,
+      batch: { batchSize: 12 },
+      fetchOptions: { redirect: "error", credentials: "omit", cache: "no-store" },
+    }),
+    pollingInterval: liveTestnet ? 1800 : 500,
     cacheTime: 0,
   });
-  const demo = local && ["127.0.0.1", "localhost"].includes(location.hostname);
+  const demo = !liveTestnet && local && ["127.0.0.1", "localhost"].includes(location.hostname);
   return { chain, client, demo };
 }
 export type Network = ReturnType<typeof network>;
@@ -60,10 +82,23 @@ export const message = (e: unknown) =>
     : e instanceof Error
       ? e.message
       : "Request failed. Check your connection.";
+function unknownChain(e: unknown): boolean {
+  let error = e;
+  for (let i = 0; i < 6 && error && typeof error === "object"; i++) {
+    if ("code" in error && error.code === 4902) return true;
+    error = "cause" in error ? error.cause : null;
+  }
+  return false;
+}
 export function useWallet(net: Network, refresh: () => void) {
   const { client, chain, demo } = net;
   const [address, setAddress] = useState<Address>();
-  const [injected, setInjected] = useState(false);
+  const [provider, setProvider] = useState<EIP1193Provider>();
+  // Increment synchronously on provider events so an old confirmation cannot
+  // advance to a second signature after the account or chain changed.
+  const epoch = useRef(0);
+  const session = epoch.current;
+  const running = useRef(false);
   const [pending, setPending] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -73,57 +108,90 @@ export function useWallet(net: Network, refresh: () => void) {
     setNotice("");
     setHash(undefined);
   }
+
   function disconnect() {
+    ++epoch.current;
     setAddress(undefined);
-    setInjected(false);
+    setProvider(undefined);
     clear();
   }
   useEffect(() => {
-    const provider = window.ethereum;
-    if (!provider || !injected) return;
+    if (!provider) return;
     const reset = () => {
+      ++epoch.current;
       setAddress(undefined);
-      setInjected(false);
+      setProvider(undefined);
       setError("Wallet changed. Reconnect to continue.");
     };
-    provider.on("accountsChanged", reset);
-    provider.on("chainChanged", reset);
+    provider.on?.("accountsChanged", reset);
+    provider.on?.("chainChanged", reset);
+    provider.on?.("disconnect", reset);
     return () => {
-      provider.removeListener("accountsChanged", reset);
-      provider.removeListener("chainChanged", reset);
+      provider.removeListener?.("accountsChanged", reset);
+      provider.removeListener?.("chainChanged", reset);
+      provider.removeListener?.("disconnect", reset);
     };
-  }, [injected]);
-  async function connect(browser: boolean) {
+  }, [provider]);
+  async function connect(browser: boolean, selected?: EIP1193Provider) {
     if (import.meta.env.VITE_WALLET_READONLY === "true") throw Error("Read-only build.");
+    if (running.current) return false;
+    const token = ++epoch.current;
+    running.current = true;
     clear();
+    setPending("Choose an account in your wallet…");
     try {
-      if (!browser && !demo) throw Error("Demo signing requires a local chain and loopback origin.");
-      if (browser && !window.ethereum)
+      const injected = browser ? (selected ?? window.ethereum) : undefined;
+      if (!injected && (browser || liveTestnet || !demo))
         throw Error("No browser wallet detected. Install an EIP-1193 wallet.");
       const wallet = createWalletClient({
         chain,
-        transport: browser ? custom(window.ethereum!) : http(chain.rpcUrls.default.http[0]),
+        transport: liveTestnet
+          ? custom(injected!)
+          : injected
+            ? custom(injected)
+            : http(chain.rpcUrls.default.http[0]),
       });
-      const [account] = browser ? await wallet.requestAddresses() : await wallet.getAddresses();
-      if (!account) throw Error("Wallet returned no accounts.");
-      if ((await wallet.getChainId()) !== chain.id) await wallet.switchChain({ id: chain.id });
+      const [account] = injected ? await wallet.requestAddresses() : await wallet.getAddresses();
+      if (!account || !isAddress(account, { strict: false }) || account === zeroAddress)
+        throw Error("Wallet returned no valid account.");
+      if ((await wallet.getChainId()) !== chain.id) {
+        setPending("Switch to " + chain.name + " in your wallet…");
+        try {
+          await wallet.switchChain({ id: chain.id });
+        } catch (error) {
+          if (!fieldnet || !injected || !unknownChain(error)) throw error;
+          await wallet.addChain({ chain });
+          if ((await wallet.getChainId()) !== chain.id) await wallet.switchChain({ id: chain.id });
+        }
+      }
       if ((await wallet.getChainId()) !== chain.id)
         throw Error("Switch your wallet to " + chain.name + ".");
-      setInjected(browser);
-      setAddress(account);
+      if (liveTestnet && (await wallet.getAddresses())[0]?.toLowerCase() !== account.toLowerCase())
+        throw Error("Account changed. Reconnect to continue.");
+      if (token !== epoch.current) return false;
+      setProvider(injected);
+      setAddress(getAddress(account));
       return true;
     } catch (e) {
-      setError(message(e));
+      if (token === epoch.current) setError(message(e));
       return false;
+    } finally {
+      running.current = false;
+      setPending("");
     }
   }
   function signer() {
     if (import.meta.env.VITE_WALLET_READONLY === "true") throw Error("Read-only build.");
-    if (!address || (!injected && !demo)) throw Error("Connect a wallet to continue.");
+    if (!address || (!provider && (liveTestnet || !demo)) || session !== epoch.current)
+      throw Error("Connect a wallet to continue.");
     return createWalletClient({
       chain,
       account: address,
-      transport: injected ? custom(window.ethereum!) : http(chain.rpcUrls.default.http[0]),
+      transport: liveTestnet
+        ? custom(provider!)
+        : provider
+          ? custom(provider)
+          : http(chain.rpcUrls.default.http[0]),
     });
   }
   async function send(to: Address, data: Hex, label: string) {
@@ -137,7 +205,25 @@ export function useWallet(net: Network, refresh: () => void) {
     await client.call(request);
     const gas = await client.estimateGas(request);
     setPending("Confirm " + label + " in wallet…");
-    const tx = await wallet.sendTransaction({ ...request, gas: (gas * 12n) / 10n + 50000n });
+    const gasLimit = (gas * 12n) / 10n + 50000n;
+    let tx: Hex;
+    if (liveTestnet) {
+      if (!provider || !address) throw Error("Reconnect your wallet.");
+      const [accounts, id] = await Promise.all([wallet.getAddresses(), wallet.getChainId()]);
+      if (
+        session !== epoch.current ||
+        accounts[0]?.toLowerCase() !== address.toLowerCase() ||
+        id !== chain.id
+      )
+        throw Error("Wallet changed. Reconnect before confirming.");
+      // Explicit provider, target chain and sender. The public RPC can only read.
+      tx = await provider.request({
+        method: "eth_sendTransaction",
+        params: [{ from: address, to, data, gas: toHex(gasLimit), chainId: toHex(chain.id) }],
+      });
+    } else {
+      tx = await wallet.sendTransaction({ ...request, gas: gasLimit });
+    }
     setHash(tx);
     setPending("Pending " + label + " · " + short(tx));
     let superseded = false;
@@ -153,9 +239,15 @@ export function useWallet(net: Network, refresh: () => void) {
       throw Error("Transaction cancelled or replaced. Check the winning receipt before retrying.");
     if (receipt.status !== "success")
       throw Error("Transaction reverted. Refresh balances and check limits.");
+    if (session !== epoch.current)
+      throw Error(
+        "The transaction was confirmed, but the wallet changed. Check the receipt and reconnect.",
+      );
     return receipt.transactionHash;
   }
   async function run(action: () => Promise<unknown>) {
+    if (running.current) return false;
+    running.current = true;
     clear();
     setPending("Preparing transaction…");
     try {
@@ -166,6 +258,7 @@ export function useWallet(net: Network, refresh: () => void) {
       setError(message(e));
       return false;
     } finally {
+      running.current = false;
       setPending("");
       refresh();
     }
@@ -210,7 +303,10 @@ export function useData<T>(read: () => Promise<T>, key: string, interval = 6000,
     if (interval === 0) return;
     let stopped = false,
       timer: number;
+    let active = false;
     async function load() {
+      if (active || stopped) return;
+      active = true;
       try {
         const value = await reader.current();
         if (!stopped) {
@@ -220,10 +316,19 @@ export function useData<T>(read: () => Promise<T>, key: string, interval = 6000,
       } catch (e) {
         if (!stopped) setFailure(message(e));
       }
-      if (!stopped) timer = window.setTimeout(load, interval);
+      active = false;
+      if (!stopped && (!liveTestnet || !document.hidden)) timer = window.setTimeout(load, interval);
     }
-    load();
+    const restart = () => {
+      clearTimeout(timer);
+      if (!document.hidden) void load();
+    };
+    if (liveTestnet) {
+      document.addEventListener("visibilitychange", restart);
+      restart();
+    } else void load();
     return () => {
+      if (liveTestnet) document.removeEventListener("visibilitychange", restart);
       stopped = true;
       clearTimeout(timer);
     };

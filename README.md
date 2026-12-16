@@ -6,9 +6,15 @@ A single USDC liquidity pool with overcollateralized loans against WETH and WBTC
 
 [Product page](portfolio-assets/landing-1440.png) · [Mobile market](portfolio-assets/overview-390.png) · [Local recording](portfolio-assets/demo.mp4) · [Financial model](docs/protocol.md) · [Test evidence](docs/contracts-tests.md) · [Threat model](docs/threat-model.md)
 
-**Review build for test assets only.** This screenshot shows transactions on a disposable Anvil chain with deliberately simulated prices. All three tokens are freely mintable. No public deployment or professional audit is claimed.
+**Review build for test assets only.** This screenshot shows transactions on a disposable Anvil chain with deliberately simulated prices. All three tokens are freely mintable. The contracts have not undergone a professional audit.
 
-## Explore the full app without transactions
+## Live test markets
+
+The [live testnet app](docs/live.md) reads the deployed market, prices, balances and pool activity while disconnected. Choose **Connect wallet** to use an injected test wallet. Open **Portfolio** to check gas, mint test tokens and supply USDC. Deposit WETH or WBTC, then borrow against it. Your wallet confirms each transaction, including any token approval. The dashboard refreshes after receipts and checks for new data every five seconds while visible.
+
+Fieldnet Testnet is an operator-run network with test gas and operator-relayed Coinbase Exchange prices. A separate [Base Sepolia deployment workflow](docs/deploy.md) uses Chainlink feeds. All lending balances and tokens in both profiles are for testing.
+
+## Optional offline market preview
 
 Run `npm ci` and `VITE_WALLET_READONLY=true npm run build` to produce the [hosted wallet preview](docs/hosted.md). Serve `dist` at the site root. The landing calculator and four dashboard pages use a captured Anvil market. **Connect wallet** lets you select an injected provider to view your real address, network and native balance. **Preview without wallet** opens the same sample portfolio and order forms. All amounts in the market and order previews belong to the sample. This build cannot request signatures or send transactions.
 

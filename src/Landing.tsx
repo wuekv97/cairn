@@ -4,7 +4,7 @@ import { AaveLink } from "./Aave";
 import { Brand, Coin, Grove, Mountain, Pixel } from "./Alpine";
 import { pct, usd } from "./Chart";
 import type { Snapshot } from "./market";
-import { units } from "./network";
+import { liveTestnet, units } from "./network";
 import "./landing.css";
 
 const questions = [
@@ -14,7 +14,9 @@ const questions = [
   ],
   [
     "Can I use real funds?",
-    "No. This build uses freely mintable test assets with no backing. Prices on Anvil are simulated. No independent professional audit has been performed.",
+    liveTestnet
+      ? "No. These freely mintable test tokens have no backing or monetary value. Use a separate test wallet and review each network and transaction request. No independent professional audit has been performed."
+      : "No. This build uses freely mintable test assets with no backing. Prices on Anvil are simulated. No independent professional audit has been performed.",
   ],
   [
     "When can I withdraw my USDC?",
@@ -125,7 +127,7 @@ export function Landing({
   refresh,
 }: {
   standalone?: boolean;
-  wallet?: { date: string; label: string; open: () => void };
+  wallet?: { date?: string; network?: string; label: string; open: () => void };
   go: (page: string) => void;
   m?: Snapshot;
   error?: string;
@@ -289,7 +291,7 @@ export function Landing({
             <section
               id="market"
               aria-label={
-                wallet
+                !liveTestnet && wallet?.date
                   ? "Sample USDC rates and collateral terms"
                   : "Current USDC rates and collateral terms"
               }
@@ -300,7 +302,13 @@ export function Landing({
                     {error} {refresh && <button onClick={refresh}>Retry</button>}
                   </p>
                 )}
-                {wallet && <p className="sample-rates">Sample market · {wallet.date}</p>}
+                {wallet && (
+                  <p className="sample-rates">
+                    {liveTestnet
+                      ? wallet.network + " · Test assets only"
+                      : "Sample market · " + wallet.date}
+                  </p>
+                )}
                 <dl className="figures">
                   {[
                     ["USDC supply APR", market && pct(market.supplyAPR)],

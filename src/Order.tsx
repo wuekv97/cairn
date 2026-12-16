@@ -4,9 +4,10 @@ import { poolAbi, tokenAbi } from "../scripts/abis";
 import { Coin } from "./Alpine";
 import { pct } from "./Chart";
 import { type AssetSymbol, precision, type Snapshot, type Source } from "./market";
-import { decimal, units, useData, type useWallet } from "./network";
+import { decimal, liveTestnet, units, useData, type useWallet } from "./network";
 import { hosted } from "./readWallet";
 import { snapshot } from "./snapshot";
+import { GasBalance } from "./TestWallet";
 
 // The pool quote at maxUint256 already incorporates the close factor and available collateral.
 function preview(symbol: AssetSymbol, target: string, amount: bigint) {
@@ -29,7 +30,7 @@ export function Ticket({
   order,
   state: m,
 }: {
-  live?: { source: Source; wallet: ReturnType<typeof useWallet> };
+  live?: { source: Source; wallet: ReturnType<typeof useWallet>; refresh: () => void };
   order: Order;
   state: Snapshot;
 }) {
@@ -88,7 +89,10 @@ export function Ticket({
   const approved = action === "Repay" && all ? amount + amount / 10000n + 1n : amount;
   const input = ["Deposit", "Supply", "Repay", "Liquidate"].includes(action);
   const invalid =
-    amount <= 0n || amount > cap || (action === "Liquidate" && (!quote.data || !!quote.failure));
+    (liveTestnet && m.native === 0n) ||
+    amount <= 0n ||
+    amount > cap ||
+    (action === "Liquidate" && (!quote.data || !!quote.failure));
   async function submit() {
     if (hosted || !live) return;
     const { source: s, wallet: w } = live;
@@ -148,6 +152,17 @@ export function Ticket({
   }
   return (
     <>
+      {liveTestnet && live && (
+        <p className="sample-note">{live.source.net.chain.name} · Test assets only</p>
+      )}
+      {liveTestnet && live?.wallet.address && m.native === 0n && (
+        <GasBalance
+          key={live.wallet.address}
+          address={live.wallet.address}
+          balance={m.native}
+          refresh={live.refresh}
+        />
+      )}
       {hosted && <p className="sample-note">Preview only · Amounts use the sample account.</p>}
       {action === "Liquidate" && (
         <label>
@@ -184,15 +199,17 @@ export function Ticket({
         {token}
       </div>
       <p className="limit">
-        {action === "Borrow"
-          ? "Available to borrow"
-          : action === "Repay"
-            ? "Current debt"
-            : action === "Redeem"
-              ? "Deposited"
-              : action === "Withdraw"
-                ? "Withdrawable"
-                : "Available"}{" "}
+        {action === "Faucet"
+          ? "Maximum per mint"
+          : action === "Borrow"
+            ? "Available to borrow"
+            : action === "Repay"
+              ? "Current debt"
+              : action === "Redeem"
+                ? "Deposited"
+                : action === "Withdraw"
+                  ? "Withdrawable"
+                  : "Available"}{" "}
         · {formatUnits(cap, decimals)} {token}
       </p>
       {value && (!amount || amount > cap) && (

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { type Address, formatUnits, getAddress, isAddress, zeroAddress } from "viem";
 import { Mountain } from "./Alpine";
+import { useProviders } from "./discovery";
 import { Modal } from "./network";
 
 export const hosted = import.meta.env.VITE_WALLET_READONLY === "true";
@@ -157,27 +158,7 @@ export function WalletPicker({
   close: () => void;
   proceed: (sample: boolean) => void;
 }) {
-  const [choices, setChoices] = useState<(Choice & { id: number })[]>([]);
-  useEffect(() => {
-    let nextID = 0;
-    function add(provider: Provider | undefined, name: string) {
-      if (!provider || typeof provider.request !== "function") return;
-      const id = ++nextID;
-      setChoices((list) => [...list.filter((c) => c.provider !== provider), { provider, name, id }]);
-    }
-    function announce(event: Event) {
-      const detail = (event as CustomEvent).detail;
-      if (typeof detail?.info?.name === "string" && detail.info.name.trim())
-        add(detail.provider, detail.info.name.trim().slice(0, 60));
-    }
-    window.addEventListener("eip6963:announceProvider", announce);
-    window.dispatchEvent(new Event("eip6963:requestProvider"));
-    if (window.ethereum)
-      setChoices((list) =>
-        list.length ? list : [{ id: 0, name: "Browser wallet", provider: window.ethereum as Provider }],
-      );
-    return () => window.removeEventListener("eip6963:announceProvider", announce);
-  }, []);
+  const choices = useProviders();
   return (
     <Modal
       title={w.address ? "Connected wallet" : "Connect wallet"}

@@ -23,11 +23,11 @@ import { createRoot } from "react-dom/client";
 import { formatUnits, zeroAddress } from "viem";
 import { History, Meter, Pool, pct, usd } from "./Chart";
 import { marketSource, precision, type Source, symbols } from "./market";
-import { decimal, Modal, short, useData, useWallet } from "./network";
+import { decimal, fieldnet, liveTestnet, Modal, short, useData, useWallet } from "./network";
 import { type Order, Ticket } from "./Order";
-
 import { hosted, NativeBalance, useReadWallet, WalletPicker } from "./readWallet";
 import { snapshot } from "./snapshot";
+import { GasBalance, TestWallet } from "./TestWallet";
 import "./hosted.css";
 
 const pages = ["Overview", "Markets", "Portfolio", "Protocol"];
@@ -90,7 +90,7 @@ function App({ s, w, version }: Session) {
   } = useData(
     () => s!.load(w.address),
     String(w.address),
-    hosted || page === "Aave" ? 0 : 6000,
+    hosted || page === "Aave" ? 0 : liveTestnet ? (page === "Home" ? 15000 : 5000) : 6000,
     version,
   );
   const m = hosted ? snapshot.sample : dynamic;
@@ -125,17 +125,38 @@ function App({ s, w, version }: Session) {
     document.title = page === "Home" ? "Cairn" : page + " · Cairn";
   }, [page]);
   if (page === "Aave") return <AaveView home={() => go("Home")} />;
-  const picker = reader && modal === "Wallet" && (
-    <WalletPicker
-      wallet={reader}
-      close={() => setModal(undefined)}
-      proceed={(preview) => {
-        setSample(preview);
-        setModal(undefined);
-        if (page === "Home") go("Overview");
-      }}
-    />
-  );
+  const picker =
+    liveTestnet && s && modal === "Wallet" ? (
+      <TestWallet
+        wallet={w}
+        network={networkName}
+        balance={dynamic?.native}
+        refresh={refresh}
+        close={() => setModal(undefined)}
+        browse={() => {
+          setModal(undefined);
+          if (page === "Home") go("Overview");
+        }}
+        proceed={() => {
+          setModal(intent);
+          if (page === "Home") go("Overview");
+        }}
+      />
+    ) : (
+      hosted &&
+      reader &&
+      modal === "Wallet" && (
+        <WalletPicker
+          wallet={reader}
+          close={() => setModal(undefined)}
+          proceed={(preview) => {
+            setSample(preview);
+            setModal(undefined);
+            if (page === "Home") go("Overview");
+          }}
+        />
+      )
+    );
   if (page === "Home")
     return (
       <>
@@ -145,18 +166,24 @@ function App({ s, w, version }: Session) {
           error={failure}
           refresh={refresh}
           wallet={
-            hosted && reader
+            liveTestnet
               ? {
-                  date: new Date(snapshot.timestamp * 1000).toLocaleDateString("en-GB", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                    timeZone: "UTC",
-                  }),
-                  label: reader.address ? short(reader.address) : "Connect wallet",
+                  network: networkName,
+                  label: w.address ? short(w.address) : "Connect wallet",
                   open: () => open("Wallet"),
                 }
-              : undefined
+              : hosted && reader
+                ? {
+                    date: new Date(snapshot.timestamp * 1000).toLocaleDateString("en-GB", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                      timeZone: "UTC",
+                    }),
+                    label: reader.address ? short(reader.address) : "Connect wallet",
+                    open: () => open("Wallet"),
+                  }
+                : undefined
           }
         />
         {picker}
@@ -211,6 +238,7 @@ function App({ s, w, version }: Session) {
                     ? "Protocol details"
                     : "Collateral markets"}
             </h1>
+            {liveTestnet && <p className="test-mark">{networkName} · Test assets only</p>}
           </div>
           <div className="actions">
             <button className="primary" onClick={() => open({ action: "Supply" })}>
@@ -270,7 +298,25 @@ function App({ s, w, version }: Session) {
                 </section>
               ) : (
                 <>
-                  {reader && (
+                  {liveTestnet && account && (
+                    <section className="panel native-wallet test-account">
+                      <div>
+                        <h2>Test wallet</h2>
+                        <p className="hash">{account}</p>
+                        <p>
+                          Mint test tokens below. Supply USDC to provide liquidity, then deposit
+                          collateral to borrow.
+                        </p>
+                      </div>
+                      <GasBalance
+                        key={account}
+                        address={account}
+                        balance={dynamic?.native}
+                        refresh={refresh}
+                      />
+                    </section>
+                  )}
+                  {hosted && reader && (
                     <>
                       {reader.address && (
                         <section className="panel native-wallet">
@@ -419,6 +465,14 @@ function App({ s, w, version }: Session) {
                 </div>
               </>
             )}
+            {liveTestnet && page === "Overview" && showPosition && (
+              <div className="market-start">
+                <button className="link" onClick={() => go("Portfolio")}>
+                  Open test wallet <Pixel name="arrow" />
+                </button>
+                <span>Get test tokens and check your gas balance.</span>
+              </div>
+            )}
             {page === "Overview" && showPosition && (
               <section className="summary panel">
                 <div>
@@ -472,7 +526,8 @@ function App({ s, w, version }: Session) {
                         {formatUnits(m[symbol].risk.cap, precision[symbol])} {symbol}
                       </p>
                       <p>
-                        Price {m[symbol].price ? "valid" : "unavailable"} · Max age{" "}
+                        {fieldnet ? "Coinbase spot price" : "Price"}{" "}
+                        {m[symbol].price ? "valid" : "unavailable"} · Max age{" "}
                         {m[symbol].source[1] % 86400 === 0
                           ? m[symbol].source[1] / 86400 + " days"
                           : m[symbol].source[1] + " s"}
@@ -550,15 +605,27 @@ function App({ s, w, version }: Session) {
                         </div>
                       ))}
                     </dl>
+                    {fieldnet && (
+                      <p>
+                        The operator relays ETH-USD and BTC-USD trades from Coinbase Exchange about every
+                        30 seconds. The oracle checks the original trade timestamp and rejects prices
+                        older than {m.WETH.source[1]} seconds.
+                      </p>
+                    )}
                     <p>Explore how utilization changes the APR in the pool’s rate model on Overview.</p>
                   </section>
                 </div>
               </>
             )}
-            {(page === "Protocol" || (positions && showPosition)) && (
+            {(page === "Protocol" ||
+              (liveTestnet && page === "Overview") ||
+              (positions && showPosition)) && (
               <>
                 <h2 className="sub">{hosted ? "Sample transactions" : "Recent transactions"}</h2>
-                <p>Up to 30 events in the last 9,000 blocks.</p>
+                <p>
+                  Up to {page === "Overview" ? 5 : 30} pool events from the last 9,000 blocks
+                  {liveTestnet ? " · Updates automatically" : ""}.
+                </p>
                 <section className="panel">
                   {!m.logs
                     ? "History unavailable."
@@ -566,7 +633,7 @@ function App({ s, w, version }: Session) {
                         .filter(
                           (e) => !positions || e.user.toLowerCase() === historyOwner?.toLowerCase(),
                         )
-                        .slice(0, 30)
+                        .slice(0, page === "Overview" ? 5 : 30)
                         .map((e) => (
                           <div className="row event" key={e.hash + e.name}>
                             <b>{e.name}</b>
@@ -631,7 +698,9 @@ function App({ s, w, version }: Session) {
             </div>
             <div>
               <dt>Price feeds</dt>
-              <dd>{d.mockFeeds ? "Simulated" : "Chainlink"}</dd>
+              <dd>
+                {d.mockFeeds ? "Simulated" : fieldnet ? "Coinbase Exchange via operator" : "Chainlink"}
+              </dd>
             </div>
           </dl>
           {hosted ? (
@@ -642,7 +711,11 @@ function App({ s, w, version }: Session) {
               native balance is read from its network. Signing and transactions are disabled.
             </p>
           ) : (
-            <p>Only test tokens are supported. They have no monetary value.</p>
+            <p>
+              Only test tokens are supported. They have no monetary value.{" "}
+              {fieldnet &&
+                "Fieldnet is a privately operated test network. Its operator publishes the latest Coinbase Exchange trades onchain."}
+            </p>
           )}
           <button
             className="full"
@@ -656,7 +729,7 @@ function App({ s, w, version }: Session) {
         </Modal>
       )}
       {picker}
-      {modal && !(hosted && modal === "Wallet") && (
+      {modal && !((hosted || liveTestnet) && modal === "Wallet") && (
         <Modal
           busy={!!w.pending}
           close={() => setModal(undefined)}
@@ -668,59 +741,70 @@ function App({ s, w, version }: Session) {
               : modal.action + " " + (modal.symbol ?? "USDC")
           }
         >
-          {modal === "Wallet"
-            ? !hosted &&
-              s &&
-              (account ? (
-                <>
-                  <div className="row address">
-                    <span className="avatar" />
-                    <p className="hash">{account}</p>
-                    <CopyAddress value={account} />
-                  </div>
+          {modal === "Wallet" ? (
+            !hosted &&
+            !liveTestnet &&
+            s &&
+            (account ? (
+              <>
+                <div className="row address">
+                  <span className="avatar" />
+                  <p className="hash">{account}</p>
+                  <CopyAddress value={account} />
+                </div>
+                <button
+                  className="full"
+                  onClick={() => {
+                    w.disconnect();
+                    setModal(undefined);
+                  }}
+                >
+                  Disconnect
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="wallet-art">
+                  <Mountain compact />
+                </div>
+                <p>
+                  {s.net.demo
+                    ? "This local market uses test tokens and simulated prices. Choose a wallet to continue."
+                    : "Connect on Base Sepolia with test tokens only."}
+                </p>
+                {s.net.demo && (
                   <button
-                    className="full"
-                    onClick={() => {
-                      w.disconnect();
-                      setModal(undefined);
-                    }}
-                  >
-                    Disconnect
-                  </button>
-                </>
-              ) : (
-                <>
-                  <div className="wallet-art">
-                    <Mountain compact />
-                  </div>
-                  <p>
-                    {s.net.demo
-                      ? "This local market uses test tokens and simulated prices. Choose a wallet to continue."
-                      : "Connect on Base Sepolia with test tokens only."}
-                  </p>
-                  {s.net.demo && (
-                    <button
-                      className="primary full"
-                      onClick={async () => {
-                        if (await w.connect(false)) setModal(intent);
-                      }}
-                    >
-                      <img width="32" height="32" alt="" src="/mark.svg" />
-                      Use local wallet
-                    </button>
-                  )}
-                  <button
-                    className="full"
+                    className="primary full"
                     onClick={async () => {
-                      if (await w.connect(true)) setModal(intent);
+                      if (await w.connect(false)) setModal(intent);
                     }}
                   >
-                    <Wallet /> Browser wallet
+                    <img width="32" height="32" alt="" src="/mark.svg" />
+                    Use local wallet
                   </button>
-                </>
-              ))
-            : !w.notice &&
-              m && <Ticket live={s ? { source: s, wallet: w } : undefined} order={modal} state={m} />}
+                )}
+                <button
+                  className="full"
+                  onClick={async () => {
+                    if (await w.connect(true)) setModal(intent);
+                  }}
+                >
+                  <Wallet /> Browser wallet
+                </button>
+              </>
+            ))
+          ) : liveTestnet && !account && !w.pending ? (
+            <p>Wallet disconnected. Reconnect to continue.</p>
+          ) : liveTestnet && failure && !w.pending ? (
+            <p role="alert">Market data is unavailable. Refresh before continuing.</p>
+          ) : liveTestnet && !m && !w.pending ? (
+            <p role="status">Reading your balances…</p>
+          ) : (
+            !w.notice &&
+            m && (
+              <Ticket live={s ? { source: s, wallet: w, refresh } : undefined} order={modal} state={m} />
+            )
+          )}
           {w.status}
           {w.notice && (
             <button className="primary full" onClick={() => setModal(undefined)}>
@@ -750,11 +834,20 @@ function Site() {
   useEffect(() => {
     if (standalone || source !== undefined || page === "Aave") return;
     const controller = new AbortController();
-    fetch("/deployment.json", { cache: "no-store", signal: controller.signal })
+    fetch("/deployment.json", {
+      cache: "no-store",
+      signal: controller.signal,
+      credentials: "omit",
+      redirect: "error",
+    })
       .then(async (r) => {
         if (!r.ok) throw Error();
         const d = await r.json();
-        if (d.chainId === 31337 && !["127.0.0.1", "localhost"].includes(location.hostname))
+        if (
+          !liveTestnet &&
+          d.chainId === 31337 &&
+          !["127.0.0.1", "localhost"].includes(location.hostname)
+        )
           throw Error();
         return marketSource(d);
       })
@@ -771,6 +864,18 @@ function Site() {
   }, [source, page]);
   if (!standalone && source) return <LiveMarket s={source} />;
   if (page === "Aave") return <AaveView home={() => navigate("Home")} />;
+  if (liveTestnet && source === null)
+    return (
+      <main className="wrap unavailable">
+        <Brand home={() => location.reload()} />
+        <h1>Market unavailable</h1>
+        <p role="alert">This release could not verify its testnet deployment. Reload to try again.</p>
+        <button className="primary" onClick={() => location.reload()}>
+          Retry
+        </button>
+        <AaveLink />
+      </main>
+    );
   if (standalone || source === null) return <Landing go={navigate} standalone />;
   return (
     <main className="wrap">

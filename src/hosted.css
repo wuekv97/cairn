@@ -112,3 +112,62 @@ dialog .sample-note {
     margin-top: 0;
   }
 }
+.test-gas {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.test-gas .row {
+  flex-wrap: wrap;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.test-gas strong {
+  font-weight: 550;
+  min-width: 0;
+}
+.test-gas small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.test-gas .full {
+  margin: 0;
+}
+.test-account.panel {
+  margin-bottom: 20px;
+  align-items: center;
+}
+.test-account.panel p {
+  margin-bottom: 0;
+}
+.test-account .test-gas {
+  margin: 0;
+}
+.test-mark {
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--muted);
+  margin: 7px 0;
+}
+@media (max-width: 620px) {
+  .test-mark {
+    font-size: 12px;
+  }
+}
+.market-start {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+.market-start span {
+  font-size: 14px;
+  color: var(--muted);
+}
+main.unavailable {
+  display: grid;
+  gap: 24px;
+  padding-top: 72px;
+  justify-items: start;
+}

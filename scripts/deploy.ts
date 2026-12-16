@@ -1,4 +1,12 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import {
   type Abi,
   type Address,
@@ -9,53 +17,89 @@ import {
   type Hex,
   http,
   maxUint256,
-  parseAbi,
   publicActions,
   zeroAddress,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia, foundry } from "viem/chains";
 import { feedAbi, oracleAbi, poolAbi, tokenAbi } from "./abis.js";
+import { CheckError, preflight } from "./check-deployment.js";
 
 const testnet = process.argv[2] === "--base-sepolia";
-if (process.argv.length > 2 && !testnet)
-  throw new Error("Expected no arguments (Anvil) or --base-sepolia");
+const checking = testnet && process.argv[3] === "--preflight";
+if (process.argv.length !== (checking ? 4 : testnet ? 3 : 2))
+  throw new Error("Expected no arguments (Anvil) or --base-sepolia [--preflight]");
 // Viem errors may contain credential-bearing RPC URLs. Do not log raw testnet errors.
 if (testnet)
   process.on("uncaughtException", (error) => {
-    const safe =
-      /^(Missing [A-Z_]+|Invalid testnet feed|RPC chain or signer mismatch|Deployer has no test ETH|Check Chainlink feed pair and maximum age|Reverted: 0x[a-f0-9]+)$/;
     console.error(
-      safe.test(error.message)
+      error instanceof CheckError
         ? error.message
         : "Testnet deployment failed. Inspect the signer, explorer receipts and RPC privately before retrying.",
     );
     process.exit(1);
   });
 const chain = testnet ? baseSepolia : foundry;
-function required(key: string) {
-  const value = process.env[key];
-  if (!value) throw new Error(`Missing ${key}`);
-  return value;
+
+function signer() {
+  const file = process.env.TESTNET_DEPLOYER_KEY_FILE;
+  let value = process.env.TESTNET_DEPLOYER_KEY;
+  if (file && value) throw new CheckError("Choose only one testnet key source");
+  if (file) {
+    // Open first and validate the same descriptor we read. Do not follow a symlink or block on a FIFO.
+    try {
+      const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      try {
+        const info = fstatSync(fd);
+        if (
+          !info.isFile() ||
+          info.uid !== process.getuid?.() ||
+          info.nlink !== 1 ||
+          ![0o400, 0o600].includes(info.mode & 0o7777) ||
+          info.size < 64 ||
+          info.size > 68
+        )
+          throw Error();
+        value = readFileSync(fd, "utf8").replace(/\r?\n$/, "");
+      } finally {
+        closeSync(fd);
+      }
+    } catch {
+      throw new CheckError("Expected an owner-only testnet key file with mode 0400 or 0600");
+    }
+  }
+  if (!value) throw new CheckError("Missing TESTNET_DEPLOYER_KEY_FILE or TESTNET_DEPLOYER_KEY");
+  if (!/^(?:0x)?[0-9a-fA-F]{64}$/.test(value)) throw new CheckError("Invalid testnet key format");
+  try {
+    return privateKeyToAccount(value.startsWith("0x") ? (value as Hex) : `0x${value}`);
+  } catch {
+    throw new CheckError("Invalid testnet key");
+  }
 }
+
 function artifact(file: string, name: string): Hex {
   return JSON.parse(readFileSync(`contracts/out/${file}.sol/${name}.json`, "utf8")).bytecode.object;
 }
-const rpc = testnet
-  ? required("BASE_SEPOLIA_RPC")
-  : `http://127.0.0.1:${process.env.VITE_ANVIL_PORT || "8545"}`;
+const key = testnet && !checking ? signer() : undefined;
+const live = testnet ? await preflight() : undefined;
+if (checking) {
+  console.log(
+    `Base Sepolia preflight passed at block ${live!.blockNumber}. No wallet or transactions used.`,
+  );
+  process.exit(0);
+}
+const rpc = live?.rpc ?? `http://127.0.0.1:${process.env.VITE_ANVIL_PORT || "8545"}`;
 const client = createWalletClient({
   chain,
-  transport: http(rpc),
+  transport: http(rpc, { fetchOptions: { redirect: "error" } }),
   pollingInterval: testnet ? 1500 : 80,
 }).extend(publicActions);
-const key = testnet ? privateKeyToAccount(required("TESTNET_DEPLOYER_KEY") as Hex) : undefined;
 const local = testnet ? [] : await client.getAddresses();
 const deployer = key ?? local[0];
 if (!deployer || (await client.getChainId()) !== chain.id)
-  throw new Error("RPC chain or signer mismatch");
+  throw new CheckError("RPC chain or signer mismatch");
 if (testnet && (await client.getBalance({ address: getAddress(key!.address) })) === 0n)
-  throw new Error("Deployer has no test ETH");
+  throw new CheckError("Deployer has no test ETH");
 const admin = key?.address ?? local[0];
 const block = Number(await client.getBlockNumber({ cacheTime: 0 }));
 const verification: Record<string, { address: Address; args: Hex }> = {};
@@ -65,7 +109,7 @@ async function receipt(hash: Hex) {
     confirmations: testnet ? 2 : 1,
     timeout: 120_000,
   });
-  if (result.status !== "success") throw new Error(`Reverted: ${hash}`);
+  if (result.status !== "success") throw new CheckError(`Reverted: ${hash}`);
   return result;
 }
 async function deploy(file: string, name: string, abi: Abi, args: readonly unknown[]) {
@@ -82,32 +126,9 @@ async function deploy(file: string, name: string, abi: Abi, args: readonly unkno
   return result.contractAddress;
 }
 
-// Preflight live testnet sources before sending any transaction. Only the two fixtures are synthetic locally.
-const liveFeeds = testnet
-  ? [getAddress(required("ETH_USD_FEED")), getAddress(required("BTC_USD_FEED"))]
-  : [];
-const ages = testnet
-  ? [Number(required("ETH_MAX_AGE")), Number(required("BTC_MAX_AGE"))]
-  : [30 * 86400, 28 * 86400];
-const uptime =
-  testnet && process.env.SEQUENCER_FEED ? getAddress(process.env.SEQUENCER_FEED) : zeroAddress;
-for (const [i, address] of liveFeeds.entries()) {
-  const name = await client.readContract({
-    address,
-    abi: parseAbi(["function description() view returns (string)"]),
-    functionName: "description",
-  });
-  if (name !== ["ETH / USD", "BTC / USD"][i] || ages[i] > 3600)
-    throw new Error("Check Chainlink feed pair and maximum age");
-  const [, answer, , updated] = await client.readContract({
-    address,
-    abi: feedAbi,
-    functionName: "latestRoundData",
-  });
-  const age = (await client.getBlock()).timestamp - updated;
-  if (answer <= 0n || age < 0n || ages[i] <= 0 || age > BigInt(ages[i]))
-    throw new Error("Invalid testnet feed");
-}
+const liveFeeds = live?.feeds ?? [];
+const ages = live?.ages ?? [30 * 86400, 28 * 86400];
+const uptime = live?.uptime ?? zeroAddress;
 const usdc = await deploy("Fixtures", "DemoToken", tokenAbi, ["USDC", 6]);
 const weth = await deploy("Fixtures", "DemoToken", tokenAbi, ["WETH", 18]);
 const wbtc = await deploy("Fixtures", "DemoToken", tokenAbi, ["WBTC", 8]);

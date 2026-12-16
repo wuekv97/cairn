@@ -2,7 +2,7 @@ import { ChevronDown, TrendingDown, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import { Coin, Pixel } from "./Alpine";
 import type { Point, Snapshot } from "./market";
-import { decimal, Modal } from "./network";
+import { decimal, liveTestnet, Modal } from "./network";
 export const pct = (v: bigint) => decimal(v, 16) + "%";
 export const usd = (v?: bigint) => (v === undefined ? "Unavailable" : "$" + decimal(v));
 const date = (t: number) =>
@@ -61,6 +61,7 @@ export function History({ points, market }: { points?: Point[]; market: Snapshot
   const focus = series[idx];
   const diff = values[0] && current - values[0];
   const diffType = diff < 0n ? "negative" : "positive";
+  const ticksShown = liveTestnet && end - t0 < 600 ? 3 : days === 7 ? 8 : days === 1 ? 5 : 4;
   const dateTime = focus ? new Date(focus.time * 1000).toISOString().slice(11, 16) : "";
   return (
     <section className="plot panel">
@@ -187,11 +188,13 @@ export function History({ points, market }: { points?: Point[]; market: Snapshot
             />
           </div>
           <div className="row axis">
-            {Array.from({ length: days === 7 ? 8 : days === 1 ? 5 : 4 }, (_, i) => {
-              const t = t0 + ((end - t0) * i) / (days === 7 ? 7 : days === 1 ? 4 : 3);
+            {Array.from({ length: ticksShown }, (_, i) => {
+              const t = t0 + ((end - t0) * i) / (ticksShown - 1);
               return (
                 <span key={t}>
-                  {days === 1 ? new Date(t * 1000).toISOString().slice(11, 16) : date(t)}
+                  {days === 1 || end - t0 < 86400
+                    ? new Date(t * 1000).toISOString().slice(11, liveTestnet && end - t0 < 600 ? 19 : 16)
+                    : date(t)}
                 </span>
               );
             })}
@@ -200,7 +203,9 @@ export function History({ points, market }: { points?: Point[]; market: Snapshot
       ) : (
         <p>
           {points
-            ? "Waiting for more pool checkpoints."
+            ? liveTestnet && !points.length
+              ? "No pool activity yet. Mint test tokens in Portfolio, then supply USDC to start the market."
+              : "Waiting for more pool checkpoints."
             : "History unavailable. Check your RPC log limits."}
         </p>
       )}
