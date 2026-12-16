@@ -2,8 +2,9 @@
 src = "src"
 test = "test"
 out = "out"
-libs = ["../node_modules"]
-remappings = ["@openzeppelin/=../node_modules/@openzeppelin/"]
+libs = ["lib"]
+allow_paths = ["../node_modules/@openzeppelin"]
+remappings = ["@openzeppelin/contracts/=lib/openzeppelin/"]
 auto_detect_remappings = false
 solc = "0.8.30"
 evm_version = "cancun"
@@ -21,3 +22,6 @@ fail_on_revert = true
 
 [fmt]
 line_length = 110
+
+[profile.fork]
+test = "fork"
