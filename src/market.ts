@@ -88,7 +88,18 @@ export function marketSource(d: Deployment) {
     return { activity, points };
   }
   async function load(user: Address = zeroAddress) {
-    const head = await client.getBlockNumber();
+    const [head, chainId, ...bindings] = await Promise.all([
+      client.getBlockNumber(),
+      client.getChainId(),
+      ...(["usdc", "weth", "wbtc", "oracle"] as const).map((functionName) =>
+        client.readContract({ ...pool, functionName }),
+      ),
+    ]);
+    if (
+      chainId !== d.chainId ||
+      [d.usdc, d.weth, d.wbtc, d.oracle].some((v, i) => v.toLowerCase() !== bindings[i].toLowerCase())
+    )
+      throw Error("Deployment mismatch. Verify the pool manifest and RPC network.");
     const at = { ...pool, blockNumber: head };
     const owner = [user] as const;
     const balance = (address: Address) =>
