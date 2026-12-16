@@ -3,7 +3,10 @@ import { mkdirSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import { chromium } from "@playwright/test";
 
-const url = "http://127.0.0.1:5173";
+const base = new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:5173");
+if (base.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(base.hostname))
+  throw Error("The demo recorder accepts a local HTTP server only");
+const url = base.origin;
 const browser = await chromium.launch();
 const size = { width: 1440, height: 900 };
 const context = await browser.newContext({
@@ -83,7 +86,7 @@ try {
       "-preset",
       "fast",
       "-crf",
-      "19",
+      "16",
       "-pix_fmt",
       "yuv420p",
       "-movflags",

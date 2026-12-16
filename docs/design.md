@@ -12,9 +12,11 @@ The application has addressable routes at `/#/overview`, `/#/markets`, `/#/portf
 
 ## Visual system
 
-The mark stacks a pair of angular stones under an orange cap. The pixel grid repeats in the birds, pine silhouettes, chart marker and utilization bar. The [panorama](../public/summit.webp) is a decorative ImageGen illustration. A separate layer of procedural trees, clouds and birds moves independently of the market. Pause the landscape with its control or use reduced motion in the operating system. The app header settles after its short entrance. Responsive framing keeps the summit and the sun visible on small screens.
+The [16 × 16 mark](../public/mark.svg) stacks two angular stones under an orange cap. The same stepped forms appear in the 8 × 8 arrows, chart marker and utilization bar. The word “lending” and its orange full stop sit on a custom 48 × 12 grid. The underlying text stays selectable and appears in forced-colors mode. Newsreader sets headlines and rates. Jersey 10 supplies supporting pixel type, DM Sans carries controls and balances, and IBM Plex Mono sets addresses and timestamps.
 
-Newsreader sets headlines and rates. Jersey 10 sets the pixel lettering. DM Sans carries controls and account balances, with IBM Plex Mono for addresses and timestamps. The palette uses dark green ink on cream with an orange marker. A portfolio without an active loan shows an infinite health factor. Missing prices and unavailable account values are explicitly labeled.
+The [landscape source](../tooling/alpine.mjs) draws the sun, snowfields, rock faces and river valley on a 480 × 120 grid. Greens deepen from distant ridges to the near treeline. A 16-entry palette includes transparency, so the sky inherits the page background. Three indexed PNGs carry the [mountains](../public/summit.png), the [480 × 65 foreground](../public/timberline.png) and a separate [480 × 48 stand of spruce](../public/grove.png) above the footer. See the [desktop](../portfolio-assets/footer-1440.png) and [phone](../portfolio-assets/footer-390.png) renderings. Run `node tooling/alpine.mjs` to regenerate the files.
+
+The layout crops around the peak at column 320 and scales both axes by the same integer. On a phone the composition sits below the actions. On larger displays the open valley leaves room for the headline. Scrolling moves the mountains in whole pixels behind the near trees. Each [17 × 11 bird](../src/Alpine.tsx) cycles through six wing poses around a fixed body. Pause the landscape with its control or use reduced motion in the operating system. The app header settles after its short entrance.
 
 ## Interaction
 
@@ -25,13 +27,15 @@ Newsreader sets headlines and rates. Jersey 10 sets the pixel lettering. DM Sans
 
 ## Validation and capture
 
+The [panorama checks](../tests/panorama.spec.ts) verify the three grids at 11 viewport widths from 320 to 2,560 CSS pixels at both 1× and 2× density. At 390 and 1,440 pixels, they sample a screenshot of the ridge and check the spacing of color changes in both directions. The [landing tests](../tests/landing.spec.ts) inspect all six wing poses, pause behavior, reduced motion and SVG scaling.
+
 Playwright checks the calculator, network information, history controls, rate model, wallet events, rejected requests and signed transactions. It exercises four application sizes and audits selected axe WCAG A/AA rules on desktop and phone. A manual screen-reader audit remains outside this run.
 
-Start the fresh default local stack. In a separate terminal run the following. The capture test writes real PNGs, the figure generator uses the saved overview and original typefaces, and the recording makes local transactions. It needs FFmpeg with libx264. Restart the disposable stack to discard the changes.
+Start a fresh local stack. The recorder and Playwright use `PLAYWRIGHT_BASE_URL` for [alternate local ports](local.md). In a separate terminal run the following. The capture test writes real PNGs, the figure generator uses the saved overview and original typefaces, and the recording makes local transactions. It needs FFmpeg with libx264. Restart the disposable stack to discard the changes.
 
 ```bash
 npx playwright install chromium
-CAPTURE=1 npx playwright test landing.spec.ts product.spec.ts
+CAPTURE=1 npx playwright test landing.spec.ts panorama.spec.ts product.spec.ts
 node tooling/figures.mjs
 node tooling/record.mjs
 ```

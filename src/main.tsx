@@ -570,7 +570,7 @@ function App({ s }: { s: Source }) {
                       if (await w.connect(false)) setModal(intent);
                     }}
                   >
-                    <img width="23" alt="" src="/mark.svg" />
+                    <img width="32" height="32" alt="" src="/mark.svg" />
                     Use local wallet
                   </button>
                 )}

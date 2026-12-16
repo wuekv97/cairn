@@ -8,9 +8,10 @@ const data = (file, type = "font/woff2") =>
   `data:${type};base64,${readFileSync(file).toString("base64")}`;
 const font = (family, face = "wght-normal") =>
   data(`node_modules/@fontsource-variable/${family}/files/${family}-latin-${face}.woff2`);
-const summit = data("public/summit.webp", "image/webp");
+const summit = data("public/summit.png", "image/png");
+const trees = data("public/timberline.png", "image/png");
 const mark = data("public/mark.svg", "image/svg+xml");
-const screen = data("portfolio-assets/overview-1440.png", "image/png");
+const screen = data("portfolio-assets/overview-1280.png", "image/png");
 const brand = `<div class="brand"><img src="${mark}" alt="">Cairn</div>`;
 
 const pixel = data("node_modules/@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2");
@@ -26,38 +27,38 @@ const style = `
 *{box-sizing:border-box}
 :root{--ink:#083d36;--copper:#a64914;--paper:#fbf6e8;--hair:#afbeb1}
 body{margin:0;color:var(--ink);background:var(--paper);font:24px/1.35 DM,sans-serif}
-main{width:1600px;height:1000px;position:relative;isolation:isolate;padding:61px 80px 56px}
+main{overflow:hidden;width:1600px;height:1000px;position:relative;isolation:isolate;padding:61px 80px 56px}
 h1,h2,.brand{font-family:Newsreader,serif;font-weight:470;margin:0;line-height:1;letter-spacing:-.043em}
 h1{font-size:82px;margin-top:55px}
 h2{font-size:42px}
 p{margin:0;color:#3b5a50;letter-spacing:-.02em;text-wrap:pretty}
 em{font-weight:410}
 .brand{display:flex;align-items:center;font-size:53px;letter-spacing:-.06em;gap:.22em;font-weight:570}
-.brand img{width:.9em;height:.9em;margin-top:-.14em}
+.brand img{width:38.4px;height:38.4px;image-rendering:pixelated;margin-top:-.14em}
 header,footer{display:flex;align-items:center;justify-content:space-between}
 .small{font:26px/1 Pixel;letter-spacing:.06em;text-transform:uppercase}
 footer{position:absolute;bottom:55px;left:80px;right:80px;padding-top:23px;border-top:1.5px solid var(--hair);font-size:21px}
 footer b{font-weight:600}
-.frieze{position:absolute;inset:0 0 auto auto;width:870px;z-index:-1;mix-blend-mode:multiply;
+.frieze{position:absolute;inset:8px -153.6px auto auto;width:1152px;image-rendering:pixelated;z-index:-1;mix-blend-mode:multiply;
   mask-image:linear-gradient(90deg,transparent 0%,black 65%),linear-gradient(180deg,#000 42%,transparent);
   mask-composite:intersect}
 .plate header{justify-content:start;gap:32px}
 .plate header .small{border-left:1.5px solid var(--hair);padding:5px 0 5px 32px;color:var(--copper)}
 .deck{font-size:25px;margin-top:8px;max-width:1260px}
 .cover{background:#032f2c;color:#fff4d8;padding:82px 74px}
-.cover .print{width:100%;height:auto;position:absolute;inset:0;image-rendering:pixelated;z-index:-1}
-.cover .trees{position:absolute;left:0;top:380px;color:#032f2c;width:600px;height:165px;z-index:-1}
+.cover .print{position:absolute;inset:0 0 auto;height:528px;background:linear-gradient(#fcf4df calc(100% - 3px),#032f2c 0);z-index:-1}
+.cover .print img{position:absolute;bottom:0;left:-140px;width:1920px;image-rendering:pixelated}
 .cover .brand{font-size:143px;letter-spacing:-.05em;gap:.12em;color:var(--ink);margin:38px 0 0 -7px}
-.cover .brand img{width:.82em;height:.82em}
+.cover .brand img{width:115.2px;height:115.2px}
 .cover .byline{color:#985018;font-size:33px;display:flex;align-items:center;gap:14px}
 .cover .byline:before{content:"";width:12px;height:12px;background:#ff741e;box-shadow:4px 4px #a44c19}
 .cover article{position:absolute;top:602px;left:74px}
 .cover h1{font-size:61px;line-height:1.05;font-weight:440;letter-spacing:-.03em;margin:0}
 .cover h1 em{font:400 76px/.94 Pixel;letter-spacing:-.014em;color:#ff994e}
 .cover p{font-size:22px;color:#c3dfcf;line-height:1.35;margin-top:30px}
-.cover .screen{position:absolute;right:74px;bottom:67px;width:990px;box-shadow:0 0 0 4px #042c27,12px 12px 0 4px #011b18}
+.cover .screen{position:absolute;right:64px;bottom:68px;width:1024px;image-rendering:pixelated;box-shadow:0 0 0 4px #042c27,12px 12px 0 4px #011b18}
 .crest svg{position:absolute;inset:0;width:100%;z-index:-1}
-.crest img{width:51%}
+.crest img{width:64px;height:64px;image-rendering:pixelated}
 .pool,.condition{clip-path:polygon(0 16px,8px 16px,8px 8px,16px 8px,16px 0,calc(100% - 16px) 0,calc(100% - 16px) 8px,calc(100% - 8px) 8px,calc(100% - 8px) 16px,100% 16px,100% calc(100% - 16px),calc(100% - 8px) calc(100% - 16px),calc(100% - 8px) calc(100% - 8px),calc(100% - 16px) calc(100% - 8px),calc(100% - 16px) 100%,16px 100%,16px calc(100% - 8px),8px calc(100% - 8px),8px calc(100% - 16px),0 calc(100% - 16px))}
 .map{position:relative;margin-top:57px;display:grid;grid-template-columns:309px 1fr 428px 1fr 309px;
   grid-template-rows:218px 218px;row-gap:36px;align-items:center}
@@ -93,18 +94,9 @@ footer b{font-weight:600}
 .branch text{font:27px Pixel;fill:var(--copper);letter-spacing:.04em}
 `;
 const crest = `<div class="crest">${seal}<img src="${mark}" alt=""></div>`;
-const trees = `<svg class="trees" viewBox="0 0 200 55" shape-rendering="crispEdges">
-  <defs><path id="pine" fill="currentColor" d="M-1 0h2v4h1v3h1v2h-1v1h2v3h1v1h-2v2h2v2h1v2h-2v1h2v3h2v2H1v6h-2v-6h-7v-2h2v-3h2v-1h-2v-2h1v-2h2v-2h-2v-1h1v-3h2V9h-1V7h1V4h1Z"/></defs>
-  ${Array.from({ length: 34 }, (_, i) => {
-    const height = Math.round((16 + 6 * Math.cos(i * 23)) * (1.7 - Math.sin(i / 10)));
-    return `<use href="#pine" transform="translate(${i * 6} ${51 - height}) scale(${height / 25})"/>`;
-  }).join("")}
-  <path fill="currentColor" d="M0 50h200v5H0Z"/>
-</svg>`;
 const cover = `
 <main class="cover">
-  <img class="print" src="${summit}" alt="">
-  ${trees}
+  <div class="print"><img src="${summit}" alt=""><img src="${trees}" alt=""></div>
   <div class="byline small">Halcyon Labs</div>
   ${brand}
   <article>

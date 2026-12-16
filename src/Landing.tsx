@@ -153,8 +153,23 @@ export function Landing({
             <h1>
               Onchain
               <br />
-              <span>
-                lending<span className="pixel-stop">.</span>
+              <span className="lettering">
+                <span>lending.</span>
+                <svg
+                  viewBox="0 0 48 12"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  shapeRendering="crispEdges"
+                >
+                  <path d="M0 0h2v10H0Z" />
+                  <path fillRule="evenodd" d="M3 2h7v5H5v1h5v2H3ZM5 4v1h3V4Z" />
+                  <path d="M11 2h7v8h-2V4h-3v6h-2Z" />
+                  <path fillRule="evenodd" d="M19 2h5V0h2v10h-7ZM21 4v4h3V4Z" />
+                  <path d="M27 0h2v2h-2ZM27 3h2v7h-2Z" />
+                  <path d="M30 2h7v8h-2V4h-3v6h-2Z" />
+                  <path fillRule="evenodd" d="M38 2h7v9h-1v1h-6v-2h5V9h-5ZM40 4v3h3V4Z" />
+                  <path className="pixel-stop" d="M46 8h2v2h-2Z" />
+                </svg>
               </span>
             </h1>
             <p>Supply USDC to earn interest, or use WETH and WBTC to borrow it.</p>

@@ -12,9 +12,40 @@ for (const [width, height] of [
     await page.evaluate(() => document.fonts.ready);
     await page.getByRole("button", { name: "Pause landscape" }).click();
     await expect(page.locator(".cloud").first()).toHaveCSS("animation-play-state", "paused");
+    const wing = page.locator(".wing-strip").first();
+    await expect(wing).toHaveCSS("animation-play-state", "paused");
+    const poses = await wing.evaluate((strip) => {
+      const beat = strip.getAnimations()[0];
+      const timing = beat.effect!.getTiming();
+      // Sample all six wing poses at their actual on-screen scale.
+      const offsets = [0, 0.035, 0.09, 0.11, 0.13, 0.15];
+      return offsets.map((fraction) => {
+        beat.currentTime = (timing.delay ?? 0) + Number(timing.duration) * (1 + fraction);
+        const frame = strip.getBoundingClientRect();
+        const view = strip.closest("svg")!.getBoundingClientRect();
+        return Math.round((view.x - frame.x) / view.width);
+      });
+    });
+    expect(poses).toEqual([0, 1, 2, 3, 4, 5]);
     await page.getByRole("button", { name: "Play landscape" }).click();
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(page.locator(".cloud").first()).toHaveCSS("animation-name", "none");
+    await expect(wing).toHaveCSS("animation-name", "none");
+    for (const selector of [".stones", ".pixel", ".lettering svg", ".cloud", ".bird svg"]) {
+      const size = await page
+        .locator(selector)
+        .first()
+        .evaluate((el) => {
+          const sprite = el as SVGSVGElement;
+          const rect = sprite.getBoundingClientRect();
+          return [
+            rect.width / sprite.viewBox.baseVal.width,
+            rect.height / sprite.viewBox.baseVal.height,
+          ];
+        });
+      expect(size[0]).toBeGreaterThanOrEqual(1);
+      expect(size).toEqual([Math.round(size[0]), Math.round(size[0])]);
+    }
     await expect(page.locator(".motion")).not.toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toEqual(width);
     if (process.env.CAPTURE === "1") {

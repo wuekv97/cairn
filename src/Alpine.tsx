@@ -1,27 +1,33 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { AssetSymbol } from "./market";
 
 export function Brand({ home }: { home: () => void }) {
   return (
     <button aria-label="Cairn home" className="logo" onClick={home}>
-      <img src="/mark.svg" alt="" width="42" height="40" />
+      <svg
+        className="stones"
+        width="32"
+        height="32"
+        viewBox="0 0 16 16"
+        shapeRendering="crispEdges"
+        aria-hidden="true"
+      >
+        <use href="/mark.svg#cairn" />
+      </svg>
       Cairn
     </button>
   );
 }
 
 const paths = {
-  arrow: "M1 7h11V5h-2V3H8V1h3v2h2v2h2v2h2v3h-2v2h-2v2h-2v2H8v-2h2v-2h2v-2H1Z",
-  up: "M4 1h13v13h-3V6h-2v2h-2v2H8v2H6v2H4v2H1v-3h2v-2h2V9h2V7h2V5h2V4H4Z",
-  plus: "M8 1h3v6h6v3h-6v6H8v-6H2V7h6Z",
-  down: "M8 0h3v12h2v-2h2V8h2v4h-2v2h-2v2h-2v2H8v-2H6v-2H4v-2H2V8h2v2h2v2h2Z",
-  chart: "M1 11h3v5H1zM7 6h3v10H7zM13 1h3v15h-3z",
-  close: "M2 1h3v3h3v3h2V4h3V1h3v4h-2v2h-2v3h2v2h2v4h-3v-3h-3v-3H8v3H5v3H2v-4h2v-2h2V7H4V5H2Z",
-  diamond: "M7 1h4v3h3v3h3v4h-3v3h-3v3H7v-3H4v-3H1V7h3V4h3Z",
+  arrow: "M0 3h5V2H4V1H3V0h2v1h1v1h1v1h1v2H7v1H6v1H5v1H3V7h1V6h1V5H0Z",
+  up: "M2 0h6v6H6V4H5v1H4v1H3v1H2v1H0V6h1V5h1V4h1V3h1V2H2Z",
+  plus: "M3 0h2v3h3v2H5v3H3V5H0V3h3Z",
+  down: "M3 0h2v5h1V4h1V3h1v2H7v1H6v1H5v1H3V7H2V6H1V5H0V3h1v1h1v1h1Z",
 };
 export function Pixel({ name }: { name: keyof typeof paths }) {
   return (
-    <svg className="pixel" aria-hidden="true" fill="currentColor" viewBox="0 0 18 18">
+    <svg className="pixel" aria-hidden="true" fill="currentColor" viewBox="0 0 8 8">
       <path d={paths[name]} />
     </svg>
   );
@@ -59,37 +65,39 @@ export function Coin({ symbol }: { symbol: AssetSymbol | "USDC" }) {
   );
 }
 
-const trees = Array.from({ length: 60 }, (_, i) => ({
-  x: i * 8 - 5,
-  height: Math.round(
-    (8 + Math.sin(i * 17) * 3 + Math.sin(i * 51) * 5) * (1 + 2 * (Math.abs(i - 30) / 30) ** 5),
-  ),
-}));
 export function Grove() {
-  const treeId = useId();
+  return <div className="grove" aria-hidden="true" />;
+}
+
+// Each pose is one half of a 17 × 11 sprite. The body stays at the same
+// coordinates throughout the stroke. Only the wings move between frames.
+const wings = [
+  "M0 2h4v1h2v1h2v2H6V5H5V4H3V3H0Z",
+  "M1 0h3v1h1v1h1v1h1v1h1v2H6V5H5V3H4V2H3V1H1Z",
+  "M0 4h3V3h3v1h2v2H6V5H0Z",
+  "M0 6h1V5h3V4h4v2H3v1H0Z",
+  "M1 8h1V7h1V6h1V5h2V4h2v2H6v1H4v1H3v1H1Z",
+  "M3 9h1V7h1V5h1V4h2v2H7v1H6v2H5v1H3Z",
+];
+function Flock() {
   return (
-    <svg
-      className="grove"
-      aria-hidden="true"
-      viewBox="0 0 480 48"
-      preserveAspectRatio="none"
-      shapeRendering="crispEdges"
-    >
-      <defs>
-        <path
-          id={treeId}
-          d="M-1 0h2v4h1v3h1v2h-1v1h2v3h1v1h-2v2h2v2h1v2h-2v1h2v3h2v2H1v6h-2v-6h-7v-2h2v-3h2v-1h-2v-2h1v-2h2v-2h-2v-1h1v-3h2V9h-1V7h1V4h1Z"
-        />
-      </defs>
-      {trees.map(({ x, height }) => (
-        <use
-          key={x}
-          href={"#" + treeId}
-          fill="currentColor"
-          transform={`translate(${x} ${48 - height}) scale(${height / 25})`}
-        />
+    <div className="flock">
+      {["a", "b", "c", "d"].map((bird) => (
+        <div className={"bird " + bird} key={bird}>
+          <svg viewBox="0 0 17 11" fill="currentColor" aria-hidden="true" shapeRendering="crispEdges">
+            <path d="M7 5h3v2H7zM8 7h1v1H8z" />
+            <g className="wing-strip">
+              {wings.map((d, i) => (
+                <g key={d} transform={`translate(${i * 17} 0)`}>
+                  <path d={d} />
+                  <path d={d} transform="translate(17 0) scale(-1 1)" />
+                </g>
+              ))}
+            </g>
+          </svg>
+        </div>
       ))}
-    </svg>
+    </div>
   );
 }
 
@@ -124,28 +132,16 @@ export function Mountain({ compact = false, paused = false }: { compact?: boolea
       {["one", "two", "three"].map((key) => (
         <svg
           key={key}
-          viewBox="0 0 96 14"
+          viewBox="0 0 40 6"
           className={"cloud " + key}
           aria-hidden="true"
           shapeRendering="crispEdges"
         >
-          <path fill="currentColor" d="M0 10h14V7h14V3h9V0h19v4h8v3h12v3h11v2H0zM90 10h6v2h-6Z" />
+          <path fill="currentColor" d="M0 5h5V4h5V3h3V2h2V1h7v1h3v2h5v1h6v1H0ZM37 5h3v1h-3Z" />
         </svg>
       ))}
-      <div className="flock">
-        {["a", "b", "c", "d", "e"].map((key) => (
-          <svg
-            key={key}
-            className={"bird " + key}
-            viewBox="0 0 12 6"
-            aria-hidden="true"
-            shapeRendering="crispEdges"
-          >
-            <path d="M0 0h3v1h2v2h2V1h2V0h3v1h-2v1H8v2H7v1H5V4H4V2H2V1H0Z" fill="currentColor" />
-          </svg>
-        ))}
-      </div>
-      {!compact && <Grove />}
+      <Flock />
+      {!compact && <div className="timberline" />}
     </div>
   );
 }

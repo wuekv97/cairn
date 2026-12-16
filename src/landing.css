@@ -40,6 +40,8 @@
   font-size: 15px;
 }
 .vista {
+  --tile: 4px;
+  --anchor: min(calc(320 * var(--tile)), 80%);
   position: relative;
   isolation: isolate;
 }
@@ -55,11 +57,35 @@
   letter-spacing: -0.061em;
   line-height: 0.77;
 }
-.vista h1 > span {
+/* The second line sits on a 48 × 12 grid. Keep the text selectable. */
+.lettering {
+  position: relative;
   display: inline-block;
   font: 400 1.25em / 0.78 var(--pixel);
   letter-spacing: -0.027em;
   margin-left: -0.012em;
+}
+.lettering span {
+  color: transparent;
+}
+.lettering svg {
+  position: absolute;
+  left: 0;
+  top: 15%;
+  width: 2.4em;
+}
+@supports (width: round(nearest, 4px, 1px)) {
+  .lettering svg {
+    width: calc(48 * round(nearest, 0.05em, 1px));
+  }
+}
+@media (forced-colors: active) {
+  .lettering span {
+    color: inherit;
+  }
+  .lettering svg {
+    display: none;
+  }
 }
 .pixel-stop {
   color: var(--orange);
@@ -82,9 +108,6 @@
 }
 .text-cta {
   gap: 10px;
-}
-.text-cta svg {
-  width: 13px;
 }
 #market,
 .end {
@@ -257,15 +280,37 @@
   margin: 0;
   padding: 40px 0 54px;
 }
-.end .grove {
-  color: var(--deep);
+.grove {
+  --tile: 3px;
+  position: absolute;
   bottom: calc(100% - 1px);
+  width: 100%;
+  height: calc(48 * var(--tile));
+  background: url("/grove.png") repeat-x center bottom / calc(480 * var(--tile)) auto;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+@media (min-width: 1700px) {
+  .grove {
+    --tile: 4px;
+  }
+}
+@media (max-width: 1160px) {
+  .grove {
+    --tile: 2px;
+  }
+}
+@media (max-width: 570px) {
+  .grove {
+    --tile: 1px;
+  }
 }
 .end .logo {
   color: var(--sky);
 }
-.end .logo img {
-  filter: grayscale(1) brightness(10);
+.end .logo .stones {
+  --rock: #fcf4df;
+  --facet: #a6cdb4;
 }
 .end .actions {
   gap: 28px;
@@ -290,20 +335,19 @@
     animation: appear 0.7s ease-out;
   }
   .landing .pixel-stop {
-    display: inline-block;
-    animation: drop 0.52s steps(6, end) 0.28s both;
+    animation: drop 0.52s steps(4, end) 0.28s both;
   }
 }
 @keyframes drop {
   0% {
-    transform: translateY(-0.33em);
+    transform: translateY(-4px);
     opacity: 0;
   }
   65% {
     transform: translateY(0);
   }
   80% {
-    transform: translateY(-0.05em);
+    transform: translateY(-1px);
   }
   100% {
     transform: none;
@@ -479,14 +523,6 @@
     gap: 12px;
   }
 }
-.vista .summit {
-  left: auto;
-  width: 90%;
-  right: -2%;
-  height: min(98%, 33vw);
-  mask-image: linear-gradient(transparent, black 5%), linear-gradient(to right, transparent, black 11%);
-  mask-composite: intersect;
-}
 .vista .wrap {
   padding-bottom: clamp(112px, 10vw, 195px);
 }
@@ -501,70 +537,98 @@
   letter-spacing: -0.036em;
 }
 @media (min-width: 1650px) {
-  .vista .summit {
-    height: min(93%, 615px);
-    width: min(90%, 1780px);
-    right: max(-2%, 50% - 1040px);
-  }
   .vista p {
     max-width: 19em;
   }
 }
-@media (min-width: 2060px) {
-  .vista .summit {
-    right: 0;
-    width: 86%;
-  }
-}
+
 @media (max-width: 1190px) {
-  .vista .summit {
-    height: 34vw;
-    right: -6%;
-    width: 92%;
-  }
   .vista .wrap {
-    padding-bottom: 14vw;
+    padding-bottom: max(156px, 14vw);
   }
 }
 @media (max-width: 1000px) {
   .vista .wrap {
-    padding-bottom: 17vw;
-  }
-  .vista .summit {
-    height: 36vw;
-    width: 96%;
-    right: -8%;
+    padding-bottom: 200px;
   }
 }
-@media (max-width: 850px) {
+@media (max-width: 785px) {
   .vista .wrap {
-    padding-bottom: 23vw;
-  }
-  .vista .summit {
-    height: 44vw;
-    width: 115%;
-    right: -12%;
+    padding-bottom: 144px;
   }
 }
 @media (max-width: 680px) {
   .vista .wrap {
-    padding-bottom: 68vw;
-  }
-  .vista .summit {
-    height: 65vw;
-    width: 195%;
-    right: -28%;
-    mask-image: linear-gradient(transparent, black 4%);
+    padding-bottom: calc(120 * var(--tile) + 24px);
   }
   .vista .cloud.one {
     top: 10%;
-    left: 72%;
+    left: max(72%, 281px);
+  }
+  .vista .cloud.two {
+    display: none;
   }
 }
 .estimate fieldset {
   margin: 0 0 35px;
   border: none;
   min-width: 0;
+}
+
+@media (min-width: 1690px) {
+  .vista {
+    --tile: 5px;
+  }
+}
+@media (min-width: 1920px) {
+  .vista {
+    --anchor: calc(50% + 576px);
+  }
+}
+@media (min-width: 2048px) {
+  /* Reflect the outer foothills on screens wider than the full panorama. */
+  .vista :is(.summit, .timberline)::before,
+  .vista :is(.summit, .timberline)::after {
+    content: "";
+    position: absolute;
+    inset: 0 100% 0 auto;
+    width: 100%;
+    background: inherit;
+    transform: scaleX(-1);
+  }
+  .vista :is(.summit, .timberline)::after {
+    inset: 0 auto 0 100%;
+  }
+}
+@media (min-width: 1241px) and (max-width: 1440px) {
+  .vista {
+    --anchor: clamp(1070px, 83%, 1152px);
+  }
+  .vista .wrap {
+    padding-bottom: max(144px, calc(370px - 15vw));
+  }
+}
+@media (max-width: 1240px) {
+  .vista {
+    --tile: 3px;
+    --anchor: min(calc(320 * var(--tile)), 83%);
+  }
+}
+@media (max-width: 1000px) {
+  .vista {
+    --anchor: 87%;
+  }
+}
+@media (max-width: 785px) {
+  .vista {
+    --tile: 2px;
+    --anchor: min(calc(320 * var(--tile)), 83%);
+  }
+}
+@media (min-width: 534px) and (max-width: 680px) {
+  .vista {
+    --tile: 3px;
+  }
 }
 .vista .motion {
   position: absolute;
