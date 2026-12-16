@@ -1,45 +1,65 @@
 import "@fontsource-variable/dm-sans";
 import "@fontsource/ibm-plex-mono/latin-400.css";
+import "@fontsource-variable/newsreader/standard.css";
+import "@fontsource-variable/newsreader/standard-italic.css";
+import "@fontsource/jersey-10/latin-400.css";
 import "./style.css";
+import { Brand, Coin, Mountain, Pixel } from "./Alpine";
+import { Landing } from "./Landing";
+import "./app.css";
 import {
-  ArrowDownLeft,
-  ArrowRight,
   ArrowUpRight,
-  ChevronRight,
+  Check,
+  ChevronDown,
+  Copy,
   Layers,
   RefreshCw,
   ShieldCheck,
   Wallet,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { formatUnits, zeroAddress } from "viem";
-import { Gauge, History, pct, usd } from "./Chart";
-import { type AssetSymbol, marketSource, precision, type Source, symbols } from "./market";
+import { History, Meter, Pool, pct, usd } from "./Chart";
+import { marketSource, precision, type Source, symbols } from "./market";
 import { decimal, Modal, message, short, useData, useWallet } from "./network";
 import { type Order, Ticket } from "./Order";
 
 const pages = ["Overview", "Markets", "Portfolio", "Protocol"];
-function Coin({ symbol }: { symbol: AssetSymbol | "USDC" }) {
+function currentPage() {
+  return pages.find((name) => location.hash === "#/" + name.toLowerCase()) ?? "Home";
+}
+function navigate(name: string) {
+  if (name === "Home") location.hash = "home";
+  else location.hash = "/" + name.toLowerCase();
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+function CopyAddress({ value }: { value: string }) {
+  const [status, update] = useState("");
   return (
-    <span aria-hidden className={"coin " + symbol}>
-      {symbol === "WETH" ? (
-        <svg aria-hidden="true" width="22" height="28" viewBox="0 0 20 30" fill="white">
-          <path d="M10 1 1 16l9 5 9-5Z" />
-          <path d="M1 18l9 11 9-11-9 5Z" />
-          <path d="M10 1v20l9-5Z" fill="#b5c5fd" />
-        </svg>
-      ) : symbol === "WBTC" ? (
-        "₿"
-      ) : (
-        "$"
-      )}
-    </span>
+    <button
+      className="copy"
+      aria-label={"Copy " + value}
+      title={status || "Copy address"}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          update("Copied");
+        } catch {
+          update("Select address to copy");
+        }
+        window.setTimeout(() => update(""), 2200);
+      }}
+    >
+      {status === "Copied" ? <Check /> : <Copy />}
+      {status && <span role="status">{status}</span>}
+    </button>
   );
 }
+
 function App({ s }: { s: Source }) {
   const { d, net } = s;
-  const [page, setPage] = useState(pages[0]);
+  const [page, setPage] = useState(currentPage);
   const [modal, setModal] = useState<Order | "Wallet">();
   const [version, setVersion] = useState(0);
   const w = useWallet(net, () => setVersion((x) => x + 1));
@@ -48,14 +68,32 @@ function App({ s }: { s: Source }) {
     refresh,
     failure,
   } = useData(() => s.load(w.address), String(w.address), 6000, version);
+  const [intent, setIntent] = useState<Order>();
+  const [networkOpen, setNetworkOpen] = useState(false);
   function open(order: Order | "Wallet") {
+    setIntent(!w.address && order !== "Wallet" ? order : undefined);
     w.clear();
     setModal(w.address ? order : "Wallet");
   }
-  function go(name: string) {
-    setPage(name);
-    window.scrollTo(0, 0);
-  }
+  const go = navigate;
+  useEffect(() => {
+    const update = () => {
+      if (w.pending) {
+        history.replaceState(null, "", "#/" + page.toLowerCase());
+        return;
+      }
+      setNetworkOpen(false);
+      setPage(currentPage());
+      setModal(undefined);
+      if (currentPage() !== "Home") window.scrollTo({ top: 0, behavior: "instant" });
+    };
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, [page, w.pending]);
+  useEffect(() => {
+    document.title = page === "Home" ? "Cairn — Onchain lending" : page + " · Cairn";
+  }, [page]);
+  if (page === "Home") return <Landing go={go} m={m} error={failure} refresh={refresh} />;
   const a = m?.account;
   const health = a ? (a.debt ? decimal(a.health, 18) : "∞") : "Unavailable";
   const account = w.address;
@@ -63,13 +101,11 @@ function App({ s }: { s: Source }) {
   const explorer = net.chain.blockExplorers?.default.url;
   const positions = page === "Portfolio";
   return (
-    <>
+    <div className="app">
+      <Mountain compact />
       <header className="mast">
         <div className="wrap">
-          <button className="logo" onClick={() => go("Overview")}>
-            <img alt="" src="/mark.svg" />
-            Cairn
-          </button>
+          <Brand home={() => go("Home")} />
           <nav>
             {pages.map((p) => (
               <button key={p} aria-current={p === page ? "page" : undefined} onClick={() => go(p)}>
@@ -78,19 +114,23 @@ function App({ s }: { s: Source }) {
             ))}
           </nav>
           <div className="wallet">
-            <span className="chain">
-              <i />
-              {net.demo ? "Local demo" : net.chain.name}
-            </span>
+            <button
+              className="chain"
+              aria-label={net.chain.name + " network details"}
+              onClick={() => setNetworkOpen(true)}
+            >
+              <i className={"led" + (!m || failure ? " off" : "")} />
+              {net.chain.name} <ChevronDown />
+            </button>
             <button className="primary" onClick={() => open("Wallet")}>
-              <Wallet size={17} />
+              {account ? <span aria-hidden className="avatar" /> : <Wallet size={17} />}
               {account ? short(account) : "Connect wallet"}
             </button>
           </div>
         </div>
       </header>
-      <main className="wrap">
-        <div className="row title">
+      <main className="wrap" key={page}>
+        <div className="title">
           <div>
             <h1>
               {page === "Overview"
@@ -101,19 +141,13 @@ function App({ s }: { s: Source }) {
                     ? "Protocol details"
                     : "Collateral markets"}
             </h1>
-            <p>
-              {net.chain.name} · Test assets{" "}
-              {d.mockFeeds ? "and simulated prices · Local demo" : "with external price feeds"}
-            </p>
           </div>
           <div className="actions">
-            <button onClick={() => open({ action: "Supply" })}>
-              <ArrowDownLeft />
-              Supply
+            <button className="primary" onClick={() => open({ action: "Supply" })}>
+              <Pixel name="plus" /> Supply
             </button>
-            <button className="primary" onClick={() => open({ action: "Borrow" })}>
-              Borrow
-              <ArrowUpRight />
+            <button onClick={() => open({ action: "Borrow" })}>
+              <Pixel name="up" /> Borrow
             </button>
           </div>
         </div>
@@ -140,37 +174,14 @@ function App({ s }: { s: Source }) {
               <>
                 <div className="split">
                   <History market={market} points={m.logs?.points} />
-                  <Gauge market={market} kink={m.rates.kink} />
+                  <Pool market={market} rates={m.rates} />
                 </div>
-                <section className="summary">
-                  <div className="currency">
-                    <Coin symbol="USDC" />
-                    <div>
-                      <b>USDC</b>
-                      <span>Liquidity pool</span>
-                    </div>
-                  </div>
-                  <div>
-                    <span>Total supplied</span>
-                    <strong>{usd(market.supply)}</strong>
-                  </div>
-                  <div>
-                    <span>Available liquidity</span>
-                    <strong>{usd(market.cash)}</strong>
-                  </div>
-                  <div>
-                    <span>Your supply</span>
-                    <strong>{account ? usd(m.supplied) : "—"}</strong>
-                  </div>
-                  <button onClick={() => open({ action: "Withdraw" })}>
-                    Withdraw <ArrowUpRight />
-                  </button>
-                </section>
               </>
             )}
             {positions &&
               (!account ? (
-                <section className="panel">
+                <section className="panel disconnected">
+                  <img alt="" src="/mark.svg" width="48" />
                   <h2>Connect to view your positions</h2>
                   <p>Inspect collateral, outstanding debt and available credit.</p>
                   <button className="primary" onClick={() => open("Wallet")}>
@@ -179,7 +190,7 @@ function App({ s }: { s: Source }) {
                 </section>
               ) : (
                 <>
-                  <section className="split">
+                  <section className="halves positions">
                     <div className="panel">
                       <div className="row">
                         <h2>Loan balance</h2>
@@ -201,19 +212,10 @@ function App({ s }: { s: Source }) {
                         ))}
                       </dl>
                     </div>
-                    <div className="panel">
+                    <div className="panel health">
                       <h2>Health factor</h2>
                       <strong className="big">{health}</strong>
-                      {a && (
-                        <meter
-                          min="0"
-                          max="3"
-                          low={1}
-                          high={1.5}
-                          optimum={3}
-                          value={a.health > 3n * 10n ** 18n ? 3 : Number(a.health / 10n ** 14n) / 1e4}
-                        />
-                      )}
+                      {a && <Meter value={a.health / 3n} mark={10n ** 18n / 3n} />}
                       <p>
                         Below 1.00, anyone can liquidate your collateral. This value changes with prices
                         and interest.
@@ -240,14 +242,16 @@ function App({ s }: { s: Source }) {
               ))}
             {page !== "Protocol" && (!positions || account) && (
               <>
-                <div className="row sub">
-                  <h2>{positions ? "Your collateral" : "Collateral assets"}</h2>
-                  {page === "Overview" && (
-                    <button className="link" onClick={() => go("Markets")}>
-                      View markets <ArrowRight />
-                    </button>
-                  )}
-                </div>
+                {page !== "Markets" && (
+                  <div className="row sub">
+                    <h2>{positions ? "Your collateral" : "Collateral assets"}</h2>
+                    {page === "Overview" && (
+                      <button className="link" onClick={() => go("Markets")}>
+                        View markets <Pixel name="arrow" />
+                      </button>
+                    )}
+                  </div>
+                )}
                 <div className="assets">
                   <div className="asset heading">
                     <span>Asset</span>
@@ -273,7 +277,14 @@ function App({ s }: { s: Source }) {
                         </div>
                         <div>
                           <small>{positions ? "Deposited" : "Max LTV"}</small>
-                          {positions ? formatUnits(r.deposited, precision[symbol]) : pct(r.risk.ltv)}
+                          {positions ? (
+                            formatUnits(r.deposited, precision[symbol])
+                          ) : (
+                            <span className="ltv">
+                              {pct(r.risk.ltv)}
+                              <Meter value={r.risk.ltv} mark={r.risk.threshold} />
+                            </span>
+                          )}
                         </div>
                         <div>
                           <small>{positions ? "Wallet" : "Liquidation LTV"}</small>
@@ -289,7 +300,7 @@ function App({ s }: { s: Source }) {
                           )}
                           <button onClick={() => open({ action: "Deposit", symbol })}>
                             Deposit
-                            <ChevronRight />
+                            <Pixel name="plus" />
                           </button>
                         </div>
                       </div>
@@ -298,13 +309,54 @@ function App({ s }: { s: Source }) {
                 </div>
               </>
             )}
+            {page === "Overview" && account && (
+              <section className="summary panel">
+                <div>
+                  <span>Your supply</span>
+                  <strong>{usd(m.supplied)}</strong>
+                </div>
+                <div>
+                  <span>Your loan</span>
+                  <strong>{usd(m.debt)}</strong>
+                </div>
+                <div>
+                  <span>Available to borrow</span>
+                  <strong>{usd(a?.available)}</strong>
+                </div>
+                <div className="actions">
+                  <button onClick={() => open({ action: "Withdraw" })}>
+                    Withdraw <ArrowUpRight />
+                  </button>
+                  <button className="primary" onClick={() => go("Portfolio")}>
+                    View portfolio <Pixel name="arrow" />
+                  </button>
+                </div>
+              </section>
+            )}
             {page === "Markets" && (
               <>
                 <h2 className="sub">Exposure & liquidation</h2>
                 <div className="halves">
                   {symbols.map((symbol) => (
-                    <section className="panel" key={symbol}>
-                      <h2>{symbol} deposits</h2>
+                    <section className="panel exposure" key={symbol}>
+                      <div className="row">
+                        <h2>
+                          <Coin symbol={symbol} />
+                          {symbol} deposits
+                        </h2>
+                        <span className="label">
+                          {m[symbol].risk.cap
+                            ? pct((m[symbol].risk.total * 10n ** 18n) / m[symbol].risk.cap) + " of cap"
+                            : "Cap closed"}
+                        </span>
+                      </div>
+                      <Meter
+                        value={
+                          m[symbol].risk.cap
+                            ? (m[symbol].risk.total * 10n ** 18n) / m[symbol].risk.cap
+                            : 0n
+                        }
+                      />
                       <p>
                         {decimal(m[symbol].risk.total, precision[symbol], 5)} of{" "}
                         {formatUnits(m[symbol].risk.cap, precision[symbol])} {symbol}
@@ -322,14 +374,14 @@ function App({ s }: { s: Source }) {
                   ))}
                 </div>
                 <p>
-                  Liquidations require a transaction from an external keeper. Below 1.00 health, the pool
-                  allows up to half of the debt or full close for deep or small loans.
+                  Below a health factor of 1.00, anyone can repay debt in exchange for collateral. The
+                  pool limits most liquidations to half the debt.
                 </p>
               </>
             )}
             {page === "Protocol" && (
               <>
-                <div className="split">
+                <div className="split addresses">
                   <section className="panel">
                     <h2>
                       <Layers /> Deployment · {d.chainId}
@@ -356,8 +408,9 @@ function App({ s }: { s: Source }) {
                             ) : explorer ? (
                               <a href={explorer + "/address/" + d[key]}>{d[key]}</a>
                             ) : (
-                              d[key]
+                              <span>{d[key]}</span>
                             )}
+                            {d[key] !== zeroAddress && <CopyAddress value={d[key]} />}
                           </dd>
                         </div>
                       ))}
@@ -387,7 +440,7 @@ function App({ s }: { s: Source }) {
                         </div>
                       ))}
                     </dl>
-                    <p>Rates rise faster past the amber mark on the utilization gauge.</p>
+                    <p>Explore how utilization changes the APR in the pool’s rate model on Overview.</p>
                   </section>
                 </div>
               </>
@@ -427,9 +480,9 @@ function App({ s }: { s: Source }) {
               </>
             )}
             <footer className="row">
-              <span>
-                Block {String(m.head)} · {net.chain.name}
-              </span>
+              <button className="link" onClick={() => setNetworkOpen(true)}>
+                Block {String(m.head)} <ChevronDown />
+              </button>
               <button className="link" onClick={refresh}>
                 <RefreshCw />
                 Refresh
@@ -438,6 +491,38 @@ function App({ s }: { s: Source }) {
           </>
         )}
       </main>
+      {networkOpen && (
+        <Modal title="Network" close={() => setNetworkOpen(false)}>
+          <dl>
+            <div>
+              <dt>Network</dt>
+              <dd>{net.chain.name}</dd>
+            </div>
+            <div>
+              <dt>Chain ID</dt>
+              <dd>{net.chain.id}</dd>
+            </div>
+            <div>
+              <dt>Latest block</dt>
+              <dd>{m ? String(m.head) : "Unavailable"}</dd>
+            </div>
+            <div>
+              <dt>Price feeds</dt>
+              <dd>{d.mockFeeds ? "Simulated" : "Chainlink"}</dd>
+            </div>
+          </dl>
+          <p>Only test tokens are supported. They have no monetary value.</p>
+          <button
+            className="full"
+            onClick={() => {
+              setNetworkOpen(false);
+              go("Protocol");
+            }}
+          >
+            View contracts <Pixel name="arrow" />
+          </button>
+        </Modal>
+      )}
       {modal && (
         <Modal
           busy={!!w.pending}
@@ -453,7 +538,11 @@ function App({ s }: { s: Source }) {
           {modal === "Wallet" ? (
             account ? (
               <>
-                <p className="hash">{account}</p>
+                <div className="row address">
+                  <span className="avatar" />
+                  <p className="hash">{account}</p>
+                  <CopyAddress value={account} />
+                </div>
                 <button
                   className="full"
                   onClick={() => {
@@ -466,38 +555,47 @@ function App({ s }: { s: Source }) {
               </>
             ) : (
               <>
+                <div className="wallet-art">
+                  <Mountain compact />
+                </div>
                 <p>
                   {net.demo
-                    ? "Use the seeded Anvil account for local transactions. No real funds are involved."
-                    : "Connect your browser wallet on Base Sepolia."}
+                    ? "This local market uses test tokens and simulated prices. Choose a wallet to continue."
+                    : "Connect on Base Sepolia with test tokens only."}
                 </p>
                 {net.demo && (
                   <button
                     className="primary full"
                     onClick={async () => {
-                      if (await w.connect(false)) setModal(undefined);
+                      if (await w.connect(false)) setModal(intent);
                     }}
                   >
-                    Use demo wallet
+                    <img width="23" alt="" src="/mark.svg" />
+                    Use local wallet
                   </button>
                 )}
                 <button
                   className="full"
                   onClick={async () => {
-                    if (await w.connect(true)) setModal(undefined);
+                    if (await w.connect(true)) setModal(intent);
                   }}
                 >
-                  Browser wallet
+                  <Wallet /> Browser wallet
                 </button>
               </>
             )
           ) : (
-            m && <Ticket source={s} order={modal} state={m} wallet={w} />
+            !w.notice && m && <Ticket source={s} order={modal} state={m} wallet={w} />
           )}
           {w.status}
+          {w.notice && (
+            <button className="primary full" onClick={() => setModal(undefined)}>
+              Done
+            </button>
+          )}
         </Modal>
       )}
-    </>
+    </div>
   );
 }
 const root = createRoot(document.getElementById("root")!);
@@ -505,5 +603,10 @@ fetch("/deployment.json", { cache: "no-store" })
   .then((r) => r.json())
   .then((d) => root.render(<App s={marketSource(d)} />))
   .catch((e) =>
-    root.render(<main>Deployment unavailable. Run the deployment script and reload. {message(e)}</main>),
+    root.render(
+      <Landing
+        go={() => document.getElementById("market")?.scrollIntoView()}
+        error={"Pool unavailable. Check deployment.json and reload. " + message(e)}
+      />,
+    ),
   );

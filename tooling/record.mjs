@@ -30,7 +30,7 @@ const type = async (item, value) => {
 const confirmed = async () => {
   await page.getByText("Transaction confirmed", { exact: true }).waitFor({ timeout: 15000 });
   await wait(2300);
-  await click("Close");
+  await click("Done");
 };
 let ready = false;
 try {
@@ -39,9 +39,11 @@ try {
   const deployment = await page.request.get(url + "/deployment.json");
   if ((await deployment.json()).chainId !== 31337) throw Error("Local demonstration only");
   const start = Date.now();
-  await wait(4000);
+  await page.evaluate(() => document.fonts.ready);
+  await wait(3800);
+  await click("Launch app", 2500);
   await click("Connect wallet");
-  await click("Use demo wallet", 2700);
+  await click("Use local wallet", 2700);
   const transaction = async (name, amount) => {
     await click(name, 1500);
     await type(page.getByPlaceholder("0.00"), amount);
@@ -74,6 +76,8 @@ try {
       "-y",
       "-i",
       await video.path(),
+      "-ss",
+      "0.85",
       "-c:v",
       "libx264",
       "-preset",

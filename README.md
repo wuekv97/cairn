@@ -4,7 +4,7 @@ A single USDC liquidity pool with overcollateralized loans against WETH and WBTC
 
 ![Cairn showing the borrowing history, pool utilization and collateral terms of a seeded Anvil market](portfolio-assets/overview-1440.png)
 
-[Local recording](portfolio-assets/demo.mp4) · [Financial model](docs/protocol.md) · [Test evidence](docs/contracts-tests.md) · [Threat model](docs/threat-model.md)
+[Product page](portfolio-assets/landing-1440.png) · [Mobile market](portfolio-assets/overview-390.png) · [Local recording](portfolio-assets/demo.mp4) · [Financial model](docs/protocol.md) · [Test evidence](docs/contracts-tests.md) · [Threat model](docs/threat-model.md)
 
 **Review build for test assets only.** This screenshot shows transactions on a disposable Anvil chain with deliberately simulated prices. All three tokens are freely mintable. No public deployment or professional audit is claimed.
 
@@ -17,7 +17,7 @@ npm ci
 npm run local
 ```
 
-Open [Cairn on loopback](http://127.0.0.1:5173). Choose **Connect wallet** and **Use demo wallet**. Deposit 0.25 WETH, open Portfolio and borrow 100 USDC. Compare the health factor before and after the draw. Repay 50, then use Max to clear the balance. Markets includes an eligible WBTC borrower for testing a liquidation. Ctrl+C discards the stack. See [local setup](docs/local.md) for ports and a longer walkthrough.
+Open [Cairn](http://127.0.0.1:5173) to compare supply and borrowing rates. The calculator estimates interest over 30 days, 90 days or a year. Choose **Launch app** or [go straight to the market](http://127.0.0.1:5173/#/overview). Choose **Connect wallet** and **Use local wallet**. Deposit 0.25 WETH, open Portfolio and borrow 100 USDC. Compare the health factor before and after the draw. Repay 50, then use Max to clear the balance. Markets includes an eligible WBTC borrower for testing a liquidation. Ctrl+C discards the stack. See [local setup](docs/local.md) for ports and a longer walkthrough.
 
 ## How a position works
 
@@ -59,7 +59,7 @@ node --test tests/keeper.node.mjs
 node scripts/coverage.mjs
 ```
 
-Local validation passed 31 Foundry tests, 10 browser tests, two keeper regressions and a separate pinned fork test. Forge measured 35/35 pool and 8/8 adapter branches. The stateful campaign made 8,192 calls. In a local gas report the successful partial liquidation used 173,348 gas. These figures describe specific test conditions. See [coverage and gas methodology](docs/contracts-tests.md) and [static review](docs/contracts-findings.md).
+Local validation passed 31 Foundry tests, 13 browser tests, two keeper regressions and a separate pinned fork test. Forge measured 35/35 pool and 8/8 adapter branches. The stateful campaign made 8,192 calls. In a local gas report the successful partial liquidation used 173,348 gas. These figures describe specific test conditions. See [coverage and gas methodology](docs/contracts-tests.md) and [static review](docs/contracts-findings.md).
 
 ## Boundaries and deployment
 

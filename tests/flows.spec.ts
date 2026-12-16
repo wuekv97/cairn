@@ -26,7 +26,7 @@ test.beforeEach(async ({ page }) => {
   if (d.chainId !== 31337 || (await client.getChainId()) !== 31337 || !d.mockFeeds)
     throw Error("Run only against a seeded local deployment");
   snapshot = await client.snapshot();
-  await page.goto("/");
+  await page.goto("/#/overview");
   await expect(page.getByRole("heading", { name: "Collateral assets" })).toBeVisible();
 });
 test.afterEach(async () => {
@@ -35,7 +35,7 @@ test.afterEach(async () => {
 });
 async function connect(page: Page) {
   await button(page, "Connect wallet").click();
-  await button(page, "Use demo wallet").click();
+  await button(page, "Use local wallet").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Collateral assets" })).toBeVisible();
 }

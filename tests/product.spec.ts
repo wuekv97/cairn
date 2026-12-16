@@ -14,7 +14,7 @@ for (const [width, height] of viewports) {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.setViewportSize({ width, height });
     const start = Date.now();
-    await page.goto("/");
+    await page.goto("/#/overview");
     await expect(page.locator("footer")).toBeVisible();
     console.log("Navigation until first contract render (ms)", Date.now() - start);
     await page.getByRole("button", { name: "Connect wallet" }).click();
@@ -23,7 +23,7 @@ for (const [width, height] of viewports) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog")).toBeVisible({ timeout: 2000 });
-    await page.getByRole("button", { name: "Use demo wallet" }).click();
+    await page.getByRole("button", { name: "Use local wallet" }).click();
     await expect(page.locator("footer")).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const issues: string[] = [];
@@ -37,7 +37,10 @@ for (const [width, height] of viewports) {
       const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       expect.soft(extra, name + " horizontal overflow").toBeLessThanOrEqual(0);
       if (process.env.CAPTURE === "1" && (name === "Overview" || width === 1440 || width === 390))
-        await page.screenshot({ path: "portfolio-assets/" + name.toLowerCase() + "-" + width + ".png" });
+        await page.screenshot({
+          path: "portfolio-assets/" + name.toLowerCase() + "-" + width + ".png",
+          animations: "disabled",
+        });
       if (width === 1440 || width === 390) {
         const axe = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
@@ -65,7 +68,7 @@ for (const [width, height] of viewports) {
 test("RPC failure is visible and retry restores the application", async ({ page }) => {
   const endpoint = "**:" + (process.env.VITE_ANVIL_PORT ?? "8545") + "/**";
   await page.route(endpoint, (route) => route.abort());
-  await page.goto("/");
+  await page.goto("/#/overview");
   await expect(page.getByRole("alert").first()).toBeVisible();
   await page.unroute(endpoint);
   await page.getByRole("button", { name: "Retry" }).first().click();

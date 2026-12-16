@@ -1,0 +1,606 @@
+.landing {
+  background: var(--sky);
+  overflow: clip;
+  --deep: #032f2c;
+}
+.landing header,
+.landing nav,
+.text-cta,
+.estimate .row,
+.landing .actions,
+.landing .row {
+  display: flex;
+  align-items: center;
+}
+.landing header {
+  height: 92px;
+  position: relative;
+  z-index: 3;
+  justify-content: space-between;
+}
+.landing header nav {
+  gap: 40px;
+  padding-left: 44px;
+}
+.landing a {
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 550;
+}
+.landing a:hover,
+.landing a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.landing .launch,
+.vista .primary {
+  padding: 0 23px;
+  height: 48px;
+  gap: 15px;
+  font-size: 15px;
+}
+.vista {
+  position: relative;
+  isolation: isolate;
+}
+.vista .wrap {
+  padding-top: clamp(38px, 4.2vw, 86px);
+  padding-bottom: clamp(92px, 9vw, 210px);
+  position: relative;
+}
+.vista h1 {
+  font-family: var(--serif);
+  font-size: clamp(96px, 9.5vw, 166px);
+  font-weight: 435;
+  letter-spacing: -0.061em;
+  line-height: 0.77;
+}
+.vista h1 > span {
+  display: inline-block;
+  font: 400 1.25em / 0.78 var(--pixel);
+  letter-spacing: -0.027em;
+  margin-left: -0.012em;
+}
+.pixel-stop {
+  color: var(--orange);
+}
+.vista p {
+  font-size: clamp(18px, 1.42vw, 23px);
+  line-height: 1.45;
+  max-width: 22em;
+  text-wrap: pretty;
+  letter-spacing: -0.02em;
+  color: #294a41;
+  margin: 24px 0 30px;
+}
+.vista .actions {
+  gap: 27px;
+}
+.vista .primary {
+  height: 53px;
+  padding: 0 26px;
+}
+.text-cta {
+  gap: 10px;
+}
+.text-cta svg {
+  width: 13px;
+}
+#market,
+.end {
+  background: var(--deep);
+  color: #fff7e2;
+}
+#market .wrap {
+  padding: 44px 0;
+}
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+}
+.figures > div {
+  display: block;
+  border: 0;
+  padding: 0;
+}
+.figures > div + div {
+  border-left: 1px solid #335955;
+  padding-left: clamp(18px, 4vw, 86px);
+}
+.figures dt {
+  color: #c1d9cb;
+  font-size: 15px;
+}
+.figures dd {
+  font: 430 clamp(31px, 3.35vw, 62px) / 1.07 var(--serif);
+  letter-spacing: -0.05em;
+  text-align: left;
+  margin-top: 12px;
+}
+#guide,
+#faq .editorial {
+  background: var(--canvas);
+}
+#guide {
+  box-shadow: 0 0 0 100vw var(--canvas);
+  clip-path: inset(0 -100vw);
+}
+.editorial {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 10%;
+  align-items: center;
+  padding: clamp(75px, 9vw, 154px) 0;
+}
+.editorial h2 {
+  font: 420 clamp(62px, 6.6vw, 104px) / 0.93 var(--serif);
+  letter-spacing: -0.06em;
+  margin: 0 0 37px;
+}
+.editorial h2 em {
+  font-weight: 390;
+}
+.editorial h3,
+.answers button {
+  font: 600 19px / 1.3 var(--sans);
+  letter-spacing: -0.025em;
+}
+.editorial p {
+  font-size: 16px;
+  line-height: 1.62;
+  max-width: 44ch;
+}
+.editorial ol {
+  padding: 0;
+  margin: 0 0 15px;
+  list-style: none;
+  counter-reset: guide;
+}
+.editorial li {
+  display: flex;
+  gap: 22px;
+  padding: 0 0 24px;
+  counter-increment: guide;
+}
+.editorial li:before {
+  content: counter(guide, decimal-leading-zero);
+  font: 26px / 0.95 var(--pixel);
+  color: #4b6c60;
+}
+.editorial .link {
+  margin-left: 42px;
+}
+.estimate {
+  padding: clamp(26px, 3vw, 48px);
+  background: #fffef9;
+  box-shadow:
+    0 5px 0 #e1e4d8,
+    0 12px 37px #253c3010;
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+}
+.estimate .segment {
+  margin-bottom: 35px;
+}
+.estimate .segment button {
+  flex: 1;
+  font-size: 16px;
+  height: 43px;
+}
+.estimate .current-rate {
+  color: #15604f;
+  font-weight: 600;
+}
+.estimate .amount-field {
+  margin: 12px 0 22px;
+}
+.period button {
+  padding: 0 12px;
+  font-size: 14px;
+}
+.period [aria-pressed="true"] {
+  background: #e5efdf;
+  border-color: #78998c;
+}
+.estimate .result {
+  border-top: 1px solid var(--hair);
+  margin: 26px 0 10px;
+  padding-top: 21px;
+}
+.estimate .result strong {
+  letter-spacing: -0.04em;
+  font-size: 29px;
+  overflow-wrap: anywhere;
+}
+.estimate p {
+  max-width: none;
+  font-size: 14px;
+  margin-bottom: 24px;
+}
+#faq {
+  background: var(--canvas);
+  padding: 0 0 10vw;
+  position: relative;
+}
+#faq .editorial {
+  align-items: flex-start;
+  border-top: 1px solid var(--hair);
+  padding: 85px 0;
+}
+.answers > div {
+  border-bottom: 1px solid var(--hair);
+}
+.answers button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  border: 0;
+  padding: 24px 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+.answers button:hover {
+  color: #477966;
+}
+.answers svg {
+  flex-shrink: 0;
+}
+.answers p {
+  max-width: none;
+  margin: 0 0 24px;
+  animation: open-in 0.25s ease-out;
+}
+.end {
+  position: relative;
+  margin: 0;
+  padding: 40px 0 54px;
+}
+.end .grove {
+  color: var(--deep);
+  bottom: calc(100% - 1px);
+}
+.end .logo {
+  color: var(--sky);
+}
+.end .logo img {
+  filter: grayscale(1) brightness(10);
+}
+.end .actions {
+  gap: 28px;
+}
+.end button:not(.logo) {
+  color: var(--ink);
+  background: var(--sky);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vista h1,
+  .vista p,
+  .vista .actions {
+    animation: appear 0.72s cubic-bezier(0.15, 0.7, 0.35, 1) both;
+  }
+  .vista p {
+    animation-delay: 0.09s;
+  }
+  .vista .actions {
+    animation-delay: 0.17s;
+  }
+  .reveal.entered {
+    animation: appear 0.7s ease-out;
+  }
+  .landing .pixel-stop {
+    display: inline-block;
+    animation: drop 0.52s steps(6, end) 0.28s both;
+  }
+}
+@keyframes drop {
+  0% {
+    transform: translateY(-0.33em);
+    opacity: 0;
+  }
+  65% {
+    transform: translateY(0);
+  }
+  80% {
+    transform: translateY(-0.05em);
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes appear {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (max-width: 1080px) {
+  .editorial {
+    gap: 5%;
+  }
+  .vista .wrap {
+    padding-top: 26px;
+    padding-bottom: 135px;
+  }
+  .vista p {
+    max-width: 18em;
+  }
+  .figures > div + div {
+    padding-left: 22px;
+  }
+  .period .actions {
+    gap: 5px;
+  }
+}
+@media (max-width: 850px) {
+  .landing header {
+    height: 76px;
+  }
+  .landing header nav {
+    gap: 22px;
+    padding-left: 0;
+  }
+  .landing .launch {
+    height: 43px;
+    padding: 0 17px;
+  }
+  .vista h1 {
+    font-size: 86px;
+  }
+  .vista .actions {
+    gap: 16px;
+  }
+  .vista .primary {
+    height: 46px;
+    padding: 0 18px;
+    font-size: 14px;
+  }
+  .vista p {
+    margin: 18px 0 24px;
+    font-size: 17px;
+  }
+  .vista .text-cta {
+    font-size: 14px;
+  }
+  .figures {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 24px;
+  }
+  .figures > div:nth-child(odd) {
+    padding-left: 0;
+    border-left: none;
+  }
+  .editorial {
+    display: block;
+    padding: 70px 0;
+  }
+  .editorial h2 {
+    margin-bottom: 28px;
+  }
+  .editorial h2 br {
+    display: none;
+  }
+  .editorial h2 em {
+    margin-left: 0;
+  }
+  .editorial p {
+    max-width: unset;
+  }
+  .estimate {
+    margin-top: 30px;
+  }
+}
+@media (max-width: 680px) {
+  .landing header nav {
+    display: none;
+  }
+  .landing .launch {
+    height: 41px;
+    gap: 11px;
+    font-size: 14px;
+  }
+  .vista .wrap {
+    padding-top: 40px;
+    padding-bottom: clamp(220px, 62vw, 335px);
+  }
+  .vista h1 {
+    font-size: clamp(70px, 17vw, 96px);
+  }
+  .vista .actions {
+    gap: 18px;
+  }
+  .vista p {
+    font-size: 17px;
+    max-width: 19em;
+  }
+  .figures dd {
+    font-size: clamp(31px, 7.5vw, 39px);
+    line-height: 1.1;
+    margin-top: 8px;
+  }
+  .figures > div + div:nth-child(even) {
+    padding-left: 14px;
+  }
+  .figures dt {
+    font-size: 13px;
+  }
+  #market .wrap {
+    padding: 28px 0 34px;
+  }
+  .editorial h2 {
+    font-size: clamp(44px, 11vw, 62px);
+  }
+  .editorial h3,
+  .answers button {
+    font-size: 17px;
+  }
+  .editorial li {
+    gap: 15px;
+  }
+  .editorial .link {
+    margin-left: 36px;
+  }
+  .estimate {
+    padding: 18px;
+  }
+  .estimate .segment {
+    margin-bottom: 24px;
+  }
+  .estimate .result {
+    flex-wrap: wrap;
+  }
+  .period {
+    flex-wrap: wrap;
+  }
+  #faq .editorial {
+    padding: 60px 0 80px;
+  }
+  .end .actions a {
+    display: none;
+  }
+  .end {
+    padding: 32px 0;
+  }
+}
+@media (max-width: 360px) {
+  .vista .text-cta svg {
+    display: none;
+  }
+  .vista .primary {
+    padding: 0 12px;
+  }
+  .vista .actions {
+    gap: 12px;
+  }
+}
+.vista .summit {
+  left: auto;
+  width: 90%;
+  right: -2%;
+  height: min(98%, 33vw);
+  mask-image: linear-gradient(transparent, black 5%), linear-gradient(to right, transparent, black 11%);
+  mask-composite: intersect;
+}
+.vista .wrap {
+  padding-bottom: clamp(112px, 10vw, 195px);
+}
+.vista p {
+  max-width: 20em;
+}
+.vista .cloud.one {
+  top: 8%;
+  left: 44%;
+}
+.figures dd {
+  letter-spacing: -0.036em;
+}
+@media (min-width: 1650px) {
+  .vista .summit {
+    height: min(93%, 615px);
+    width: min(90%, 1780px);
+    right: max(-2%, 50% - 1040px);
+  }
+  .vista p {
+    max-width: 19em;
+  }
+}
+@media (min-width: 2060px) {
+  .vista .summit {
+    right: 0;
+    width: 86%;
+  }
+}
+@media (max-width: 1190px) {
+  .vista .summit {
+    height: 34vw;
+    right: -6%;
+    width: 92%;
+  }
+  .vista .wrap {
+    padding-bottom: 14vw;
+  }
+}
+@media (max-width: 1000px) {
+  .vista .wrap {
+    padding-bottom: 17vw;
+  }
+  .vista .summit {
+    height: 36vw;
+    width: 96%;
+    right: -8%;
+  }
+}
+@media (max-width: 850px) {
+  .vista .wrap {
+    padding-bottom: 23vw;
+  }
+  .vista .summit {
+    height: 44vw;
+    width: 115%;
+    right: -12%;
+  }
+}
+@media (max-width: 680px) {
+  .vista .wrap {
+    padding-bottom: 68vw;
+  }
+  .vista .summit {
+    height: 65vw;
+    width: 195%;
+    right: -28%;
+    mask-image: linear-gradient(transparent, black 4%);
+  }
+  .vista .cloud.one {
+    top: 10%;
+    left: 72%;
+  }
+}
+.estimate fieldset {
+  margin: 0 0 35px;
+  border: none;
+  min-width: 0;
+}
+.vista .motion {
+  position: absolute;
+  bottom: 15px;
+  right: max(3.2vw, 24px);
+  width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #fff4d857;
+  background: #052e29b5;
+  color: var(--sky);
+}
+.vista .motion:hover {
+  background: #063b35;
+}
+.motion svg {
+  fill: currentColor;
+  width: 14px;
+  height: 14px;
+  stroke: none;
+}
+.paused * {
+  animation-play-state: paused !important;
+}
+@media (max-width: 680px) {
+  .vista .motion {
+    right: 5%;
+    bottom: 8px;
+  }
+  .estimate fieldset {
+    margin-bottom: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion {
+    display: none;
+  }
+}

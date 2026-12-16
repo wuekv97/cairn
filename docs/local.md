@@ -7,7 +7,7 @@ npm ci
 npm run local
 ```
 
-Open [the dashboard](http://127.0.0.1:5173), choose **Connect wallet** and **Use demo wallet**. Only this origin is authorized by the local node's CORS settings. The chain has public development accounts. Never put real assets in them or expose the node to a network.
+Open [Cairn](http://127.0.0.1:5173) and select **Launch app**. In [the dashboard](http://127.0.0.1:5173/#/overview), choose **Connect wallet** and **Use local wallet**. Only this origin is authorized by the local node's CORS settings. The chain has public development accounts. Never put real assets in them or expose the node to a network.
 
 The launcher preflights both ports, compiles contracts, starts a loopback Anvil and deploys a fresh pool. It seeds 28 six-hour steps in the borrowing history, sets a synthetic BTC price that makes one borrower eligible for partial liquidation and starts Vite. All balances, rates, claims and historical checkpoints come from local contracts. Genesis time tracks the launch date. The seeded sequence and relative intervals are fixed. Block hashes and calendar dates vary.
 

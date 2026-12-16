@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { encodeFunctionData, erc20Abi, formatUnits, isAddress, maxUint256, zeroAddress } from "viem";
 import { poolAbi, tokenAbi } from "../scripts/abis";
+import { Coin } from "./Alpine";
 import { pct } from "./Chart";
 import { type AssetSymbol, precision, type Snapshot, type Source } from "./market";
 import { decimal, units, useData, type useWallet } from "./network";
@@ -138,17 +139,21 @@ export function Ticket({
           Max
         </button>
       </div>
-      <input
-        id="size"
-        inputMode="decimal"
-        placeholder="0.00"
-        value={value}
-        onChange={(e) => {
-          setValue(e.target.value);
-          setAll(false);
-        }}
-      />
-      <p>
+      <div className="amount-field">
+        <input
+          id="size"
+          inputMode="decimal"
+          placeholder="0.00"
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setAll(false);
+          }}
+        />
+        <Coin symbol={token} />
+        {token}
+      </div>
+      <p className="limit">
         {action === "Borrow"
           ? "Available to borrow"
           : action === "Repay"
@@ -164,11 +169,23 @@ export function Ticket({
         <p role="alert">Enter a positive amount within the limit, up to {decimals} decimals.</p>
       )}
       {action === "Borrow" && m.account && (
-        <p>
-          Borrow APR {pct(m.market.borrowAPR)} · Estimated health after borrowing{" "}
-          {amount + m.debt ? decimal((m.account.threshold * 10n ** 18n) / (amount + m.debt), 18) : "∞"}.
-          Liquidation starts below 1.00. Max leaves 0.01% for rounding and interest.
-        </p>
+        <>
+          <dl>
+            <div>
+              <dt>Borrow APR</dt>
+              <dd>{pct(m.market.borrowAPR)}</dd>
+            </div>
+            <div>
+              <dt>Estimated health after borrowing</dt>
+              <dd>
+                {amount + m.debt
+                  ? decimal((m.account.threshold * 10n ** 18n) / (amount + m.debt), 18)
+                  : "∞"}
+              </dd>
+            </div>
+          </dl>
+          <p>Liquidation starts below 1.00. Max leaves 0.01% for rounding and interest.</p>
+        </>
       )}
       {action === "Redeem" && m.debt > 0n && (
         <p>
@@ -177,10 +194,15 @@ export function Ticket({
         </p>
       )}
       {action === "Supply" && (
-        <p>
-          Variable supply APR {pct(m.market.supplyAPR)}. Withdrawals depend on available liquidity.
-          Suppliers bear bad debt.
-        </p>
+        <>
+          <dl>
+            <div>
+              <dt>Variable supply APR</dt>
+              <dd>{pct(m.market.supplyAPR)}</dd>
+            </div>
+          </dl>
+          <p>Withdrawals depend on available liquidity. Suppliers bear bad debt.</p>
+        </>
       )}
       {action === "Repay" && all && (
         <p>

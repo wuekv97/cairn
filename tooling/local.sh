@@ -62,7 +62,7 @@ if [[ "$ready" != true ]]; then echo "Anvil startup timed out" >&2; exit 1; fi
 kill -0 "$anvil_pid"
 tsx scripts/deploy.ts
 cp "$manifest" "$scratch/seed"
-echo "Local test assets only. Open $origin and use the demo wallet."
+echo "Local test assets only. Open $origin, choose Launch app, then Connect wallet and Use local wallet."
 if [[ ${1:-} == --test ]]; then
   vite build --outDir "$scratch/web"
   vite preview --outDir "$scratch/web" --host 127.0.0.1 --port "$VITE_PORT" --strictPort &

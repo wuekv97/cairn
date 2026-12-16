@@ -1,32 +1,86 @@
+import { ChevronDown, TrendingDown, TrendingUp } from "lucide-react";
 import { useState } from "react";
+import { Coin, Pixel } from "./Alpine";
 import type { Point, Snapshot } from "./market";
-import { decimal } from "./network";
+import { decimal, Modal } from "./network";
 export const pct = (v: bigint) => decimal(v, 16) + "%";
 export const usd = (v?: bigint) => (v === undefined ? "Unavailable" : "$" + decimal(v));
 const date = (t: number) =>
   new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const fields = { borrowed: "Total borrowed", supply: "Total supplied", cash: "Available liquidity" };
+type Field = keyof typeof fields;
+const WAD = 10n ** 18n;
+const fmt = (v: bigint, step: bigint) => {
+  for (const [prefix, exp] of [
+    ["B", 15],
+    ["M", 12],
+    ["k", 9],
+  ] as const) {
+    const scale = 10n ** BigInt(exp);
+    if (v >= scale && step >= scale / 100n)
+      return (
+        "$" +
+        decimal(v, exp, step >= scale ? 0 : step >= scale / 10n ? 1 : 2).replace(/\.0+$/, "") +
+        prefix
+      );
+  }
+  return "$" + decimal(v, 6, step >= 1000000n ? 0 : step >= 10000n ? 2 : 6);
+};
+function ticks(low: bigint, high: bigint) {
+  const delta = high - low;
+  const goal = (delta + 3n) / 4n || 1n;
+  const power = 10n ** BigInt(String(goal).length - 1);
+  const step = ([1n, 2n, 3n, 4n, 5n, 6n, 8n, 10n].find((i) => power * i >= goal) ?? 10n) * power;
+  const base = (low / step) * step;
+  const count = Number((high - base + step - 1n) / step);
+  return {
+    floor: base,
+    range: step * BigInt(Math.max(count, 2)),
+    step,
+    grid: Array.from({ length: Math.max(count, 2) + 1 }, (_, i) => base + step * BigInt(i)),
+  };
+}
 export function History({ points, market }: { points?: Point[]; market: Snapshot["market"] }) {
   const [days, setDays] = useState(7);
+  const [metric, choose] = useState<Field>("borrowed");
   const [hover, setHover] = useState<number>();
   const end = points?.at(-1)?.time ?? 0;
   const series = points?.filter((p) => end - p.time <= days * 86400 + 180) ?? [];
-  const values = series.map((p) => p.borrowed);
-  const lo = values.reduce((a, b) => (a < b ? a : b), market.borrowed);
-  const hi = values.reduce((a, b) => (a > b ? a : b), market.borrowed);
-  const step = (hi - lo) / 4n + 1n;
-  const floor = lo > step ? lo - step : 0n;
-  const range = hi + step - floor;
+  const values = series.map((p) => (metric === "cash" ? p.supply - p.borrowed : p[metric]));
+  const current = market[metric];
+  const lo = values.reduce((a, b) => (a < b ? a : b), current);
+  const hi = values.reduce((a, b) => (a > b ? a : b), current);
+  const { floor, range, step, grid } = ticks(lo, hi);
   const t0 = series[0]?.time ?? 0;
-  const x = (t: number) => 4 + (668 * (t - t0)) / (end - t0 || 1);
-  const y = (v: bigint) => 174 - Number(((v - floor) * 16800n) / range) / 100;
-  const line = series.map((p, i) => (i ? "L" : "M") + x(p.time) + " " + y(p.borrowed)).join(" ");
-  const focus = hover === undefined ? undefined : series[hover];
+  const x = (t: number) => (t - t0) / (end - t0 || 1);
+  const y = (v: bigint) => 1 - Number(((v - floor) * 100000n) / range) / 100000;
+  const line = series
+    .map((p, i) => (i ? "L" : "M") + x(p.time) * 720 + " " + y(values[i]) * 188)
+    .join(" ");
+  const idx = hover !== undefined && series[hover] ? hover : series.length - 1;
+  const focus = series[idx];
+  const diff = values[0] && current - values[0];
+  const diffType = diff < 0n ? "negative" : "positive";
+  const dateTime = focus ? new Date(focus.time * 1000).toISOString().slice(11, 16) : "";
   return (
     <section className="plot panel">
       <div className="row">
-        <div>
-          <span className="label">Total borrowed</span>
-          <strong className="big">{usd(focus?.borrowed ?? market.borrowed)}</strong>
+        <div className="select-label">
+          {fields[metric]} <ChevronDown size={16} />
+          <select
+            aria-label="Chart metric"
+            value={metric}
+            onChange={(e) => {
+              choose(e.target.value as Field);
+              setHover(undefined);
+            }}
+          >
+            {Object.entries(fields).map(([k, v]) => (
+              <option value={k} key={k}>
+                {v}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="segment">
           {[1, 3, 7].map((n) => (
@@ -43,54 +97,83 @@ export function History({ points, market }: { points?: Point[]; market: Snapshot
           ))}
         </div>
       </div>
+      <div className="value-line">
+        <strong className="big">{usd(current)}</strong>
+        {diff !== undefined && !!values[0] && series.length > 1 && (
+          <span className={diffType} title="Change since the first visible checkpoint">
+            {diff < 0n ? <TrendingDown size={15} /> : <TrendingUp size={15} />}
+            {diff < 0n ? "−" : "+"}
+            {pct(((diff < 0n ? -diff : diff) * WAD) / values[0])}
+          </span>
+        )}
+      </div>
       {series.length > 1 ? (
         <>
           <div className="graph">
+            {grid.map((v) => (
+              <div className="gridline" key={String(v)} style={{ top: y(v) * 100 + "%" }}>
+                <span>{fmt(v, step)}</span>
+              </div>
+            ))}
             <svg
-              viewBox="0 0 680 185"
+              viewBox="0 0 720 188"
               preserveAspectRatio="none"
               role="img"
               aria-label={
-                "Borrowed at pool checkpoints from " + usd(values[0]) + " to " + usd(values.at(-1))
+                fields[metric] +
+                " at pool checkpoints from " +
+                usd(values[0]) +
+                " to " +
+                usd(values.at(-1))
               }
             >
               <defs>
-                <pattern
-                  id="stripes"
-                  width="6"
-                  height="6"
-                  patternUnits="userSpaceOnUse"
-                  patternTransform="rotate(32)"
-                >
-                  <path d="M0 0V6" stroke="#90b29a" strokeWidth="2" opacity=".52" />
+                <linearGradient id="wash" x1="0" x2="0" y1="0" y2="1">
+                  <stop stopColor="#539d72" stopOpacity=".3" />
+                  <stop offset="1" stopColor="#62af81" stopOpacity=".015" />
+                </linearGradient>
+                <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse">
+                  <path d="M0 0h1.7v1.7H0Z" fill="#488465" opacity=".27" />
                 </pattern>
               </defs>
-              {[8, 63, 118, 173].map((v) => (
-                <path key={v} d={"M0 " + v + "H680"} stroke="#d7dfd8" strokeDasharray="3 4" />
-              ))}
-              <path d={line + " L672 174 H4Z"} fill="url(#stripes)" />
-              <path d={line} fill="none" stroke="#347254" strokeWidth="2.6" strokeLinejoin="round" />
-              {focus && (
-                <path d={"M" + x(focus.time) + " 0v174"} stroke="#739782" strokeDasharray="3 3" />
-              )}
-              <circle
-                cx={x(focus?.time ?? end)}
-                cy={y(focus?.borrowed ?? values.at(-1)!)}
-                r="5"
-                fill="#204c38"
-                strokeWidth="2"
-                stroke="white"
+              <path d={line + " L720 188H0Z"} fill="url(#wash)" />
+              <path d={line + " L720 188H0Z"} fill="url(#dots)" />
+              <path
+                d={line}
+                fill="none"
+                stroke="#146753"
+                strokeWidth="2.35"
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
               />
             </svg>
+            <div
+              className={"cursor" + (hover === undefined ? " idle" : "")}
+              style={{ left: x(focus.time) * 100 + "%" }}
+            >
+              <span style={{ top: y(values[idx]) * 100 + "%" }} />
+              {hover !== undefined && (
+                <div
+                  className="quote"
+                  style={{ transform: "translateX(-" + x(focus.time) * 100 + "%)" }}
+                >
+                  <b>{usd(values[idx])}</b>
+                  {date(focus.time)} · {dateTime} UTC
+                </div>
+              )}
+            </div>
             <input
-              aria-label="Inspect historical borrowing"
+              aria-label={"Inspect " + fields[metric].toLowerCase()}
               type="range"
               min={0}
               max={series.length - 1}
-              value={hover ?? series.length - 1}
+              value={idx}
+              aria-valuetext={usd(values[idx]) + " " + date(focus.time) + " " + dateTime + " UTC"}
               onChange={(e) => setHover(+e.target.value)}
               onBlur={() => setHover(undefined)}
-              onPointerLeave={() => setHover(undefined)}
+              onPointerLeave={(e) => {
+                if (e.pointerType === "mouse") setHover(undefined);
+              }}
               onPointerMove={(e) => {
                 const box = e.currentTarget.getBoundingClientRect();
                 const t = t0 + ((end - t0) * (e.clientX - box.x)) / box.width;
@@ -104,8 +187,8 @@ export function History({ points, market }: { points?: Point[]; market: Snapshot
             />
           </div>
           <div className="row axis">
-            {[0, 1, 2, 3, 4].map((i) => {
-              const t = t0 + ((end - t0) * i) / 4;
+            {Array.from({ length: days === 7 ? 8 : days === 1 ? 5 : 4 }, (_, i) => {
+              const t = t0 + ((end - t0) * i) / (days === 7 ? 7 : days === 1 ? 4 : 3);
               return (
                 <span key={t}>
                   {days === 1 ? new Date(t * 1000).toISOString().slice(11, 16) : date(t)}
@@ -113,11 +196,6 @@ export function History({ points, market }: { points?: Point[]; market: Snapshot
               );
             })}
           </div>
-          <small>
-            {focus
-              ? new Date(focus.time * 1000).toUTCString()
-              : "UTC · " + usd(lo) + " – " + usd(hi) + " · Up to 180 checkpoints"}
-          </small>
         </>
       ) : (
         <p>
@@ -129,42 +207,103 @@ export function History({ points, market }: { points?: Point[]; market: Snapshot
     </section>
   );
 }
-export function Gauge({ market: m, kink }: { market: Snapshot["market"]; kink: bigint }) {
-  const value = Number(m.utilization / 1000000000000n) / 1e6;
+export function Meter({ value, mark }: { value: bigint; mark?: bigint }) {
+  const amount = Number((value * 10000n) / WAD) / 100;
   return (
-    <section className="gauge panel">
-      <div className="row">
-        <span>Pool utilization</span>
-        <small style={{ color: "#ffce88" }}>Rate kink · {pct(kink)}</small>
-      </div>
-      <div className="meter">
-        <svg viewBox="0 0 300 154" role="img" aria-label={"Utilization " + pct(m.utilization)}>
-          {Array.from({ length: 73 }, (_, i) => (
-            <path
-              key={String(i * 2.5)}
-              transform={"rotate(" + i * 2.5 + " 150 150)"}
-              d="M8 150H30"
-              stroke={i / 72 < value ? "#c6ee9e" : "#547265"}
-              strokeWidth="3.6"
-            />
-          ))}
-          <path
-            d="M1 150H36"
-            stroke="#ffce88"
-            strokeWidth="3"
-            transform={"rotate(" + Number(kink / 1000000000000n) * 0.00018 + " 150 150)"}
+    <div className="meter" aria-hidden>
+      <span style={{ width: Math.max(0, Math.min(100, amount)) + "%" }} />
+      {mark !== undefined && <i style={{ left: Number((mark * 10000n) / WAD) / 100 + "%" }} />}
+    </div>
+  );
+}
+export function Pool({ market: m, rates }: { market: Snapshot["market"]; rates: Snapshot["rates"] }) {
+  const [model, setModel] = useState(false);
+  const [util, setUtil] = useState<bigint>();
+  const u = util ?? m.utilization;
+  const { base, kink, slope1, slope2 } = rates;
+  const rate =
+    u <= kink ? base + (u * slope1) / kink : base + slope1 + ((u - kink) * slope2) / (WAD - kink);
+  return (
+    <>
+      <section className="pool panel">
+        <div className="row">
+          <h2>
+            <Coin symbol="USDC" />
+            USDC pool
+          </h2>
+          <button
+            className="link"
+            onClick={() => {
+              setUtil(undefined);
+              setModel(true);
+            }}
+          >
+            Rate model <Pixel name="up" />
+          </button>
+        </div>
+        <div className="rate-pair">
+          <div>
+            <span>Supply APR</span>
+            <strong>{pct(m.supplyAPR)}</strong>
+          </div>
+          <div>
+            <span>Borrow APR</span>
+            <strong>{pct(m.borrowAPR)}</strong>
+          </div>
+        </div>
+        <div className="utilization">
+          <div className="row">
+            <span>Utilization</span>
+            <b>{pct(m.utilization)}</b>
+          </div>
+          <Meter value={m.utilization} mark={kink} />
+        </div>
+        <div className="row">
+          <span>Total supplied</span>
+          <b>{usd(m.supply)}</b>
+        </div>
+        <div className="row">
+          <span>Available liquidity</span>
+          <b>{usd(m.cash)}</b>
+        </div>
+      </section>
+      {model && (
+        <Modal title="Rate model" close={() => setModel(false)}>
+          <p>
+            The pool charges a variable rate. The orange marker shows where the slope changes at{" "}
+            {pct(kink)} utilization.
+          </p>
+          <div className="row">
+            <label htmlFor="utilization">Model utilization</label>
+            <b>{pct(u)}</b>
+          </div>
+          <Meter value={u} mark={kink} />
+          <input
+            type="range"
+            className="model-range"
+            id="utilization"
+            min={0}
+            max={10000}
+            step={1}
+            value={Number(u / 10n ** 14n)}
+            aria-valuetext={pct(u)}
+            onChange={(e) => setUtil(BigInt(e.target.value) * 10n ** 14n)}
           />
-        </svg>
-        <strong>{pct(m.utilization)}</strong>
-      </div>
-      <div className="row">
-        <span>Supply APR</span>
-        <b>{pct(m.supplyAPR)}</b>
-      </div>
-      <div className="row">
-        <span>Borrow APR</span>
-        <b>{pct(m.borrowAPR)}</b>
-      </div>
-    </section>
+          <dl>
+            <div>
+              <dt>Supply APR</dt>
+              <dd>{pct((rate * u) / WAD)}</dd>
+            </div>
+            <div>
+              <dt>Borrow APR</dt>
+              <dd>{pct(rate)}</dd>
+            </div>
+          </dl>
+          <button className="full" onClick={() => setUtil(undefined)}>
+            Use current utilization · {pct(m.utilization)}
+          </button>
+        </Modal>
+      )}
+    </>
   );
 }

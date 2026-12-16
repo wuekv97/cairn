@@ -155,8 +155,8 @@ export function useWallet(net: Network, refresh: () => void) {
     clear();
     setPending("Preparing transaction…");
     try {
-      const result = await action();
-      setNotice(result === "already-used" ? "Nonce status confirmed" : "Transaction confirmed");
+      await action();
+      setNotice("Transaction confirmed");
       return true;
     } catch (e) {
       setError(message(e));
@@ -173,7 +173,15 @@ export function useWallet(net: Network, refresh: () => void) {
           {error}
         </p>
       )}
-      {(pending || notice) && <p className="notice">{pending || notice}</p>}
+      {pending && <p className="notice">{pending}</p>}
+      {notice && (
+        <div className="receipt">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" shapeRendering="crispEdges">
+            <path d="M1 11h3v3h3v3h2v-3h3v-3h3V8h3V5h3V2h3v6h-3v3h-3v3h-3v3h-3v3H9v2H6v-3H3v-3H1Z" />
+          </svg>
+          <p>{notice}</p>
+        </div>
+      )}
       {hash && !pending && (
         <small className="hash">
           {chain.blockExplorers ? (

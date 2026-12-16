@@ -1,28 +1,37 @@
 # Cairn interface
+
+[Product page](../portfolio-assets/landing-1440.png) · [Mobile product page](../portfolio-assets/landing-390.png) · [Market](../portfolio-assets/overview-1440.png) · [Mobile market](../portfolio-assets/overview-390.png)
+
+## From a rate to a position
+
+The landing page shows the current supply and borrowing APRs for USDC and the maximum loan-to-value ratios for WETH and WBTC. A visitor can compare the simple interest on the same amount over 30, 90 or 365 days. The estimate uses the current contract rate, assumes a constant balance and excludes compounding, losses and fees. The calculation uses integer micro-USDC. A missing rate never becomes zero.
+
+The application has addressable routes at `/#/overview`, `/#/markets`, `/#/portfolio` and `/#/protocol`. The wordmark returns to the product page. The menu shows the network name. Open it or select the block number for the chain ID, price source and test token details. The local wallet prompt and FAQ explain that prices are simulated and tokens have no backing.
+
 [Morpho's vault list](https://app.morpho.org/vaults) places liquidity and rate beside exposure. [Aave's risk explanation](https://aave.com/help/borrowing/liquidations) connects a numerical factor to its liquidation boundary. Cairn separates pool capacity from account health and keeps liquidity actions beside the aggregate market. A chart shows actual pool checkpoints with an accessible text summary and date range controls. Compare [OpenZeppelin's rounding discussion](https://docs.openzeppelin.com/contracts/5.x/erc4626) and [sequencer guidance](https://docs.chain.link/data-feeds/l2-sequencer-feeds).
 
-DM Sans at 13–16 px for data, 32–44 px for key values, Plex Mono for technical identifiers. Warm paper, green ink, spruce primary, mint for rates and amber for warnings. Stacked stones mark the pool. 4 px spacing scale, 12-column desktop with an 8/4 split, thin rules and restrained corners. No floating shadows outside native modal surfaces. Stack at tablet widths. Keep labels visible on phones and let long identifiers wrap. Selected tabs have a line or filled surface. Use keyboard-operable controls, labeled fields, visible focus, native dialog dismissal, explicit approval, pending and receipt states. Unavailable reads get an explanation and retry. Never render missing prices as zero.
+## Visual system
 
-## Interface contract
+The mark stacks a pair of angular stones under an orange cap. The pixel grid repeats in the birds, pine silhouettes, chart marker and utilization bar. The [panorama](../public/summit.webp) is a decorative ImageGen illustration. A separate layer of procedural trees, clouds and birds moves independently of the market. Pause the landscape with its control or use reduced motion in the operating system. The app header settles after its short entrance. Responsive framing keeps the summit and the sun visible on small screens.
 
-| Surface | Rule |
-| --- | --- |
-| Navigation | Paper header, dark underline and aria-current. Move to two rows at 860 px. Keep all four destinations visible at phone width. |
-| Color | Use #f6f7f2 canvas, #fffffc sheets, #183f30 actions, #5e6d65 secondary text and #dbe0d9 rules. The utilization gauge uses #153e30 with #c6ee9e active segments and a labeled #ffce88 rate kink. |
-| Layout | Cap content at 1160 px. Use 20 px between principal sections, 16 px sheet radii, 9 px controls and 40 px standard height. Compress vertical gaps on shorter desktops. Below 861 px, show inline labels for stacked asset records. |
-| Data | Present the current total, range and UTC dates. Use pointer movement or the focused range input to inspect actual checkpoint values in place of a floating tooltip. Coalesce checkpoints within one minute and bound history to the recent block window. Include an explicit no-history state. |
-| Transactions | Collect native decimal amounts, reject invalid precision, preview borrow health or liquidation minimum, and disable confirmation while pending. A rejected request stays in the dialog. Escape restores the opener outside an in-flight action. A changed wallet disconnects until reconnection. |
-| Failures | Surface retry on RPC failure, separate price unavailability from a zero balance, and preserve access to debt reduction when risk reads fail. An empty portfolio prompts connection. |
+Newsreader sets headlines and rates. Jersey 10 sets the pixel lettering. DM Sans carries controls and account balances, with IBM Plex Mono for addresses and timestamps. The palette uses dark green ink on cream with an orange marker. A portfolio without an active loan shows an infinite health factor. Missing prices and unavailable account values are explicitly labeled.
+
+## Interaction
+
+- Choose total borrowed, total supplied or available liquidity on the chart. The latest figure stays visible during inspection. The change compares it with the first visible checkpoint, which may be more recent than the selected horizon. Pointer movement and keyboard range controls inspect checkpoint values in UTC.
+- Compare supply and borrowing rates at hypothetical utilization levels in **Rate model**. The orange mark indicates the contract’s current kink. Resetting the slider restores the live utilization. This preview cannot send a transaction.
+- Starting a transaction before connecting opens the wallet prompt and then resumes the intended action. Inputs stay editable after a rejected request. The order sheet shows exact approval limits, projected health or the minimum seizure where applicable. After a successful transaction, the receipt replaces the form.
+- Tabs, inputs, disclosure buttons and dialogs have keyboard controls. Escape dismisses an idle dialog and restores focus. Failures provide a retry. The layout switches to stacked asset records below 861 px.
 
 ## Validation and capture
 
-Review moved the kink label onto the gauge, added chart extent and freshness labels, tightened the desktop layout to show both collateral rows and restored keyboard focus on Escape. Playwright checks four sizes, forces a transport error and audits selected axe WCAG A/AA rules on desktop and phone. This is automated coverage, without manual screen-reader certification.
+Playwright checks the calculator, network information, history controls, rate model, wallet events, rejected requests and signed transactions. It exercises four application sizes and audits selected axe WCAG A/AA rules on desktop and phone. A manual screen-reader audit remains outside this run.
 
 Start the fresh default local stack. In a separate terminal run the following. The capture test writes real PNGs, the figure generator uses the saved overview and original typefaces, and the recording makes local transactions. It needs FFmpeg with libx264. Restart the disposable stack to discard the changes.
 
 ```bash
 npx playwright install chromium
-CAPTURE=1 npx playwright test product.spec.ts
+CAPTURE=1 npx playwright test landing.spec.ts product.spec.ts
 node tooling/figures.mjs
 node tooling/record.mjs
 ```
