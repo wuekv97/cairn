@@ -1,0 +1,29 @@
+# Contract findings register
+
+Internal design and code review, accompanied by tests and static analysis. No external professional audit has been performed. Severity here reflects impact if deployed with economically valuable tokens. This version deliberately uses valueless fixtures.
+
+| ID | Severity | Component and evidence | Impact | Remediation or disposition | Verification |
+| --- | --- | --- | --- | --- | --- |
+| CA-01 | High | Lending book originally separated final seizure from loss recognition. A supplier could redeem against stale receivables between those operations. | Remaining suppliers absorb more than their share of the realized loss. | Retire the last unbacked receivable and emit Loss during the final liquidation. | Fixed. testLossAllocatedProRataBeforeFirstExit and testBothLegsBeforeLoss pass. |
+| CA-02 | Low | Borrow quote at a full LTV boundary after debt-share appreciation. testMaxDrawAfterInterest exercises a one-micro-unit difference. | A previously displayed maximum may revert in the same block. | Project shares after the draw and trim the final micro-unit where needed. Moving prices and later accrual can still invalidate a quote. | Fixed and regression tested. |
+| CA-03 | Medium | Unhealthy positions may wait for an external keeper. A tiny remaining leg can be uneconomical to clear. | Earlier LP exits can leave later LPs exposed to losses before liquidation. A quote below one collateral unit reverts. | Provide a monitor and quotes with a full close for small loans. Require active keeper coverage, liquidity stress testing and loss reserves before any valuable deployment. | Residual risk. Small-loan and exhaustion tests cover positive seizures. |
+| CA-04 | Medium | Immediate admin updates to setRisk, setCaps, setRates and setPaused. | A signer can force insolvency by changing thresholds, disable rescue deposits or indefinitely delay certain exits. | Bounds, events, immutable assets, no asset recovery authority. Apply independently reviewed governance before broader use. | Residual trust. testAccess, testCaps, testInvalidConfiguration and testPauseRecovery pass. |
+| CA-05 | Medium | Two USD feed proxies and optional uptime oracle. Stale data, basis divergence or an unavailable sequencer service. | Stale-but-valid prices can misvalue collateral, and required feed failure blocks liquidation. | Check round, answer, timestamp, precision, max age and configured uptime grace. Document peg and wrapper assumptions. | Feed fault tests and read-only fork pass. Basis and sequencer risks remain. |
+| CA-06 | Low | Seed transactions after a long simulated time jump consumed more gas than pre-jump estimation. | Initial deployment could stop during the history sequence. | Use an explicit local seed limit, fixed timestamp intervals and receipt checks. Client simulations also add gas headroom. | Verified in a separate clean local deployment. |
+| CA-07 | Low | Local demo feeds accept any signed integer from their operator and token fixtures allow open minting. | Synthetic prices and balances can move arbitrarily. | These are deliberate test facilities. Operator checks, explicit labeling, loopback-only demo and fail-closed adapter. | DemoFeed authorization and invalid-answer tests pass. Never use these tokens to secure value. |
+
+## Static analysis
+
+Slither 0.11.6 scanned the Foundry project with dependency findings excluded, reporting 38 items across 102 detectors. `node scripts/scan.mjs` stores the complete JSON locally, displays every item and fails on an unreviewed high finding. The only accepted high diagnostic matches an exact expression and function. Review new findings of every severity manually.
+
+| ID | Tool severity and count | Evidence and possible impact | Review and verification |
+| --- | --- | --- | --- |
+| CA-S1 | High × 1 | weak-prng on the modulo in _accrue would be insecure if used for randomness. | False positive. The expression is the fractional interest remainder. No random choice or entropy consumer exists. testRemainderCarry verifies the accumulation. |
+| CA-S2 | Medium × 13 | incorrect-equality on zero balances, shares, zero outputs and full payment or redemption boundaries. | Exact integers represent internal liabilities. Zero-output guards and full-payment paths are intentional. Donation and rounding tests pass. |
+| CA-S3 | Medium × 4 | unused-return on both latestRoundData tuple reads and constructor price checks. | The adapter reads the fields needed for each source and ignores deprecated or unrelated fields. Constructor calls require a successful validated price and have no reason to store a snapshot. Failure tests pass. |
+| CA-S4 | Low × 17 | timestamp dependencies in oracle validation and interest-related comparisons. | Time is required for accrual and age checks. Small timestamp shifts can change eligibility. No entropy dependency. Boundary, grace and accrual tests pass. |
+| CA-S5 | Low × 1 | events-maths for DemoFeed.set. Price updates lack a dedicated indexing event. | Accepted for the local fixture only. Inspect latestRoundData and transaction inputs. Production automation cannot rely on events from this fixture. |
+| CA-S6 | Low × 1 | calls-loop in oracle construction. A feed can revert during deployment. | Exactly two immutable sources are checked. Deployment must fail on an incompatible feed. |
+| CA-S7 | Informational × 1 | pragma differences in OpenZeppelin sources. | Core and test contracts use exact 0.8.30. Foundry compiles all sources at that version. |
+
+Foundry lint separately flags timestamp comparisons and signed-to-unsigned casts. Both conversions follow a strict positive-answer check. Oracle tests cover negative, zero, extreme and over-precision values. The test harness also casts bounded values into signed fixture prices. Tests and automated tools do not rule out economic or implementation defects.

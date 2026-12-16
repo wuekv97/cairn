@@ -41,7 +41,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 origin="http://127.0.0.1:$VITE_PORT"
-anvil --silent --host 127.0.0.1 --port "$VITE_ANVIL_PORT" --chain-id 31337 \
+RUST_LOG=error anvil --silent --host 127.0.0.1 --port "$VITE_ANVIL_PORT" --chain-id 31337 \
   --allow-origin "$origin" --timestamp "$(( $(date +%s) - 604800 ))" &
 anvil_pid=$!
 ready=false
