@@ -43,7 +43,11 @@ function App({ s }: { s: Source }) {
   const [modal, setModal] = useState<Order | "Wallet">();
   const [version, setVersion] = useState(0);
   const w = useWallet(net, () => setVersion((x) => x + 1));
-  const { data: m, refresh, failure } = useData(() => s.load(w.address), String(w.address) + version);
+  const {
+    data: m,
+    refresh,
+    failure,
+  } = useData(() => s.load(w.address), String(w.address), 6000, version);
   function open(order: Order | "Wallet") {
     w.clear();
     setModal(w.address ? order : "Wallet");
@@ -99,7 +103,7 @@ function App({ s }: { s: Source }) {
             </h1>
             <p>
               {net.chain.name} · Test assets{" "}
-              {d.mockFeeds ? "and simulated prices · Anvil time" : "with external price feeds"}
+              {d.mockFeeds ? "and simulated prices · Local demo" : "with external price feeds"}
             </p>
           </div>
           <div className="actions">
@@ -306,8 +310,10 @@ function App({ s }: { s: Source }) {
                         {formatUnits(m[symbol].risk.cap, precision[symbol])} {symbol}
                       </p>
                       <p>
-                        Price {m[symbol].price ? "valid" : "unavailable"} · Max age {m[symbol].source[1]}{" "}
-                        s
+                        Price {m[symbol].price ? "valid" : "unavailable"} · Max age{" "}
+                        {m[symbol].source[1] % 86400 === 0
+                          ? m[symbol].source[1] / 86400 + " days"
+                          : m[symbol].source[1] + " s"}
                       </p>
                       <button onClick={() => open({ action: "Liquidate", symbol })}>
                         Liquidate for {symbol}
