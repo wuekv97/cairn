@@ -22,6 +22,8 @@ export type Deployment = Record<
 export const symbols = ["WETH", "WBTC"] as const;
 export type AssetSymbol = (typeof symbols)[number];
 export const precision = { WETH: 18, WBTC: 8, USDC: 6 };
+// At one block every four seconds this covers the seven-day chart on Fieldnet.
+export const historyBlocks = fieldnet ? 151200n : 9000n;
 export type Point = { time: number; supply: bigint; borrowed: bigint };
 type Activity = {
   user: Address;
@@ -48,9 +50,21 @@ export function marketSource(d: Deployment) {
   const tokens = { WETH: d.weth, WBTC: d.wbtc, USDC: d.usdc };
 
   const times = new Map<Hex, number>();
+  const samples = new Map<bigint, Point>();
+  async function sample(blockNumber: bigint) {
+    const cached = samples.get(blockNumber);
+    if (cached) return cached;
+    const [{ timestamp }, { supply, borrowed }] = await Promise.all([
+      client.getBlock({ blockNumber }),
+      client.readContract({ ...pool, functionName: "market", blockNumber }),
+    ]);
+    const point = { time: Number(timestamp), supply, borrowed };
+    samples.set(blockNumber, point);
+    return point;
+  }
   let cache: { head: bigint; logs: Log<bigint, number, false>[] } | undefined;
   async function history(head: bigint) {
-    const start = BigInt(d.block) > head - 9000n ? BigInt(d.block) : head - 9000n;
+    const start = BigInt(d.block) > head - historyBlocks ? BigInt(d.block) : head - historyBlocks;
     let from = start;
     let logs: Log<bigint, number, false>[] = [];
     const prior = cache;
@@ -60,9 +74,11 @@ export function marketSource(d: Deployment) {
       logs = prior.logs.filter((l) => l.blockNumber >= start && l.blockNumber < from);
     }
     const pages = [];
-    for (let i = from; i <= head; i += 2000n) {
+    const size = fieldnet ? 5000n : 2000n;
+    for (let i = from; i <= head; i += size) {
+      const toBlock = i + size - 1n;
       pages.push(
-        client.getLogs({ address: d.pool, fromBlock: i, toBlock: i + 1999n < head ? i + 1999n : head }),
+        client.getLogs({ address: d.pool, fromBlock: i, toBlock: toBlock < head ? toBlock : head }),
       );
     }
     logs.push(...(await Promise.all(pages)).flat());
@@ -107,6 +123,17 @@ export function marketSource(d: Deployment) {
     if (times.size > 360) {
       const known = new Set(snapshots.map((e) => e.blockHash));
       for (const hash of times.keys()) if (!known.has(hash)) times.delete(hash);
+    }
+    if (fieldnet) {
+      // Interest accrues even when there are no pool events. Read actual market
+      // state every four hours and keep the latest five blocks out of the cache.
+      for (const n of samples.keys()) if (n < start || n > head - 5n) samples.delete(n);
+      const reads = [];
+      for (let n = ((head - 5n) / 3600n) * 3600n; n >= start; n -= 3600n) reads.push(sample(n));
+      const byTime = new Map(points.map((p) => [p.time, p]));
+      for (const result of await Promise.allSettled(reads))
+        if (result.status === "fulfilled") byTime.set(result.value.time, result.value);
+      return { activity, points: [...byTime.values()].sort((a, b) => a.time - b.time) };
     }
     return { activity, points };
   }
@@ -160,8 +187,8 @@ export function marketSource(d: Deployment) {
       ]);
       return { risk, price, source, wallet, symbol, deposited };
     }
-    const [market, rates, account, supplied, debt, stable, WETH, WBTC, logs, native] = await Promise.all(
-      [
+    const [market, rates, account, supplied, debt, stable, WETH, WBTC, logs, native, block] =
+      await Promise.all([
         client.readContract({ ...at, functionName: "market" }),
         client.readContract({ ...at, functionName: "rates" }),
         !active
@@ -176,8 +203,13 @@ export function marketSource(d: Deployment) {
         liveTestnet && active
           ? client.getBalance({ address: user, blockNumber: head }).catch(() => undefined)
           : undefined,
-      ],
-    );
+        fieldnet ? client.getBlock({ blockNumber: head }) : undefined,
+      ]);
+    if (block && logs) {
+      const time = Number(block.timestamp);
+      if (logs.points.at(-1)?.time === time) logs.points.pop();
+      logs.points.push({ time, supply: market.supply, borrowed: market.borrowed });
+    }
     if (
       liveTestnet &&
       (WETH.source[0].toLowerCase() !== d.ethFeed.toLowerCase() ||

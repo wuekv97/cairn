@@ -22,7 +22,7 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { formatUnits, zeroAddress } from "viem";
 import { History, Meter, Pool, pct, usd } from "./Chart";
-import { marketSource, precision, type Source, symbols } from "./market";
+import { historyBlocks, marketSource, precision, type Source, symbols } from "./market";
 import { decimal, fieldnet, liveTestnet, Modal, short, useData, useWallet } from "./network";
 import { type Order, Ticket } from "./Order";
 import { hosted, NativeBalance, useReadWallet, WalletPicker } from "./readWallet";
@@ -623,7 +623,8 @@ function App({ s, w, version }: Session) {
               <>
                 <h2 className="sub">{hosted ? "Sample transactions" : "Recent transactions"}</h2>
                 <p>
-                  Up to {page === "Overview" ? 5 : 30} pool events from the last 9,000 blocks
+                  Up to {page === "Overview" ? 5 : 30} pool events from the last{" "}
+                  {historyBlocks.toLocaleString("en-US")} blocks
                   {liveTestnet ? " · Updates automatically" : ""}.
                 </p>
                 <section className="panel">

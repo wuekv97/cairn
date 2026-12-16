@@ -104,7 +104,7 @@ export function History({ points, market }: { points?: Point[]; market: Snapshot
       <div className="value-line">
         <strong className="big">{usd(current)}</strong>
         {diff !== undefined && !!values[0] && series.length > 1 && (
-          <span className={diffType} title="Change since the first visible checkpoint">
+          <span className={diffType} title="Change since the first visible reading">
             {diff < 0n ? <TrendingDown size={15} /> : <TrendingUp size={15} />}
             {diff < 0n ? "−" : "+"}
             {pct(((diff < 0n ? -diff : diff) * WAD) / values[0])}
@@ -123,13 +123,7 @@ export function History({ points, market }: { points?: Point[]; market: Snapshot
               viewBox="0 0 720 188"
               preserveAspectRatio="none"
               role="img"
-              aria-label={
-                fields[metric] +
-                " at pool checkpoints from " +
-                usd(values[0]) +
-                " to " +
-                usd(values.at(-1))
-              }
+              aria-label={fields[metric] + " from " + usd(values[0]) + " to " + usd(values.at(-1))}
             >
               <defs>
                 <linearGradient id="wash" x1="0" x2="0" y1="0" y2="1">
