@@ -58,6 +58,7 @@ With the [seeded Anvil](local.md) running, execute `npx tsx scripts/benchmark.ts
 
 ```bash
 npm run lint
+node --test tests/keeper.node.mjs
 npm run build
 npx playwright install chromium
 # Keep npm run local running in another terminal for browser checks.

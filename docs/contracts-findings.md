@@ -11,6 +11,7 @@ Internal design and code review, accompanied by tests and static analysis. No ex
 | CA-05 | Medium | Two USD feed proxies and optional uptime oracle. Stale data, basis divergence or an unavailable sequencer service. | Stale-but-valid prices can misvalue collateral, and required feed failure blocks liquidation. | Check round, answer, timestamp, precision, max age and configured uptime grace. Document peg and wrapper assumptions. | Feed fault tests and read-only fork pass. Basis and sequencer risks remain. |
 | CA-06 | Low | Seed transactions after a long simulated time jump consumed more gas than pre-jump estimation. | Initial deployment could stop during the history sequence. | Use an explicit local seed limit, fixed timestamp intervals and receipt checks. Client simulations also add gas headroom. | Verified in a separate clean local deployment. |
 | CA-07 | Low | Local demo feeds accept any signed integer from their operator and token fixtures allow open minting. | Synthetic prices and balances can move arbitrarily. | These are deliberate test facilities. Operator checks, explicit labeling, loopback-only demo and fail-closed adapter. | DemoFeed authorization and invalid-answer tests pass. Never use these tokens to secure value. |
+| CA-08 | Medium | Unhandled RPC errors in the keeper CLI could include a configured endpoint URL. An unsupported chain also fell back to the Base client. | Credential-bearing paths could appear in operator logs and the monitor could contact an unintended network. | Validate chain ID before constructing a client. Catch all top-level failures and emit a static diagnostic. | Fixed. The keeper process tests check an offline URL with a sentinel, exit status and early network rejection. |
 
 ## Static analysis
 
@@ -27,3 +28,5 @@ Slither 0.11.6 scanned the Foundry project with dependency findings excluded, re
 | CA-S7 | Informational × 1 | pragma differences in OpenZeppelin sources. | Core and test contracts use exact 0.8.30. Foundry compiles all sources at that version. |
 
 Foundry lint separately flags timestamp comparisons and signed-to-unsigned casts. Both conversions follow a strict positive-answer check. Oracle tests cover negative, zero, extreme and over-precision values. The test harness also casts bounded values into signed fixture prices. Tests and automated tools do not rule out economic or implementation defects.
+
+[Aderyn was retired](https://github.com/Cyfrin/aderyn/releases/tag/aderyn-v0.6.8) and its official binaries were withdrawn. No Aderyn result is claimed.

@@ -58,6 +58,7 @@ jobs:
       - name: Biome, strict type checking and static app bundle
         run: |
           npm run lint
+          node --test tests/keeper.node.mjs
           npm run build
       - name: Seed a disposable market and test browser workflows
         run: |

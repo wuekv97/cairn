@@ -147,3 +147,42 @@ test("oracle outage blocks borrowing and leaves repayment available", async ({ p
     before.debt,
   );
 });
+
+test("injected wallet handles a declined chain switch, a retry and account invalidation", async ({
+  page,
+}) => {
+  await page.addInitScript((demo) => {
+    let current = "0x1";
+    let attempts = 0;
+    const listeners = new Map<string, () => void>();
+    Object.defineProperty(window, "ethereum", {
+      value: {
+        request: async ({ method, params }: { method: string; params?: { chainId: string }[] }) => {
+          if (method === "eth_requestAccounts" || method === "eth_accounts") return [demo];
+          if (method === "eth_chainId") return current;
+          if (method === "wallet_switchEthereumChain" && params?.[0]?.chainId === "0x7a69") {
+            attempts++;
+            if (attempts === 1) throw Object.assign(new Error("Switch declined"), { code: 4001 });
+            current = params[0].chainId;
+            listeners.get("chainChanged")?.();
+            return null;
+          }
+          throw Error(`Unexpected request ${method}`);
+        },
+        on: (event: string, callback: () => void) => listeners.set(event, callback),
+        removeListener: (event: string) => listeners.delete(event),
+      },
+    });
+    window.addEventListener("test-account-changed", () => listeners.get("accountsChanged")?.());
+  }, d.demo);
+  await page.reload();
+  await button(page, "Connect wallet").click();
+  await button(page, "Browser wallet").click();
+  await expect(page.getByRole("alert")).toContainText(/reject|declin/i);
+  await button(page, "Browser wallet").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button(page, "Portfolio").click();
+  await expect(page.getByRole("heading", { name: "Loan balance" })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("test-account-changed")));
+  await expect(page.getByRole("heading", { name: "Connect to view your positions" })).toBeVisible();
+});
