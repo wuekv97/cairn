@@ -203,6 +203,7 @@ export function useData<T>(read: () => Promise<T>, key: string, interval = 6000,
   reader.current = read;
   // biome-ignore lint/correctness/useExhaustiveDependencies: version and revision invalidate the last poll after a receipt
   useEffect(() => {
+    if (interval === 0) return;
     let stopped = false,
       timer: number;
     async function load() {

@@ -8,6 +8,12 @@ A single USDC liquidity pool with overcollateralized loans against WETH and WBTC
 
 **Review build for test assets only.** This screenshot shows transactions on a disposable Anvil chain with deliberately simulated prices. All three tokens are freely mintable. No public deployment or professional audit is claimed.
 
+## Check a position on Base
+
+The [read-only Aave V3 view](docs/aave.md) works independently of the Cairn test pool. Enter a public address at `/#/aave` to see collateral, debt and liquidation risk at one Base mainnet block. Only an explicit check sends the address to the displayed RPC provider. The view requires no wallet connection or transaction.
+
+For a static build run `npm ci` and `VITE_READ_ONLY=true npm run build`. The output excludes the deployment manifest. A normal local demo also links to the check from the landing page and Portfolio.
+
 ## Run a market
 
 Use macOS or Linux with Node 22.23.2, npm 10, Git symlinks, Bash and curl. The first run downloads npm dependencies and the pinned Solidity compiler. No browser extension, API key or global Foundry installation is required.
@@ -59,7 +65,7 @@ node --test tests/keeper.node.mjs
 node scripts/coverage.mjs
 ```
 
-Local validation passed 31 Foundry tests, 14 browser tests, two keeper regressions and a separate pinned fork test. Forge measured 35/35 pool and 8/8 adapter branches. The stateful campaign made 8,192 calls. In a local gas report the successful partial liquidation used 173,348 gas. These figures describe specific test conditions. See [coverage and gas methodology](docs/contracts-tests.md) and [static review](docs/contracts-findings.md).
+Local validation passed 31 Foundry tests, 17 browser tests, two keeper regressions and a separate pinned fork test. Forge measured 35/35 pool and 8/8 adapter branches. The stateful campaign made 8,192 calls. In a local gas report the successful partial liquidation used 173,348 gas. These figures describe specific test conditions. See [coverage and gas methodology](docs/contracts-tests.md) and [static review](docs/contracts-findings.md).
 
 ## Boundaries and deployment
 

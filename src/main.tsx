@@ -4,6 +4,7 @@ import "@fontsource-variable/newsreader/standard.css";
 import "@fontsource-variable/newsreader/standard-italic.css";
 import "@fontsource/jersey-10/latin-400.css";
 import "./style.css";
+import { AaveLink, AaveView } from "./Aave";
 import { Brand, Coin, Mountain, Pixel } from "./Alpine";
 import { Landing } from "./Landing";
 import "./app.css";
@@ -22,11 +23,12 @@ import { createRoot } from "react-dom/client";
 import { formatUnits, zeroAddress } from "viem";
 import { History, Meter, Pool, pct, usd } from "./Chart";
 import { marketSource, precision, type Source, symbols } from "./market";
-import { decimal, Modal, message, short, useData, useWallet } from "./network";
+import { decimal, Modal, short, useData, useWallet } from "./network";
 import { type Order, Ticket } from "./Order";
 
 const pages = ["Overview", "Markets", "Portfolio", "Protocol"];
 function currentPage() {
+  if (location.hash === "#/aave") return "Aave";
   return pages.find((name) => location.hash === "#/" + name.toLowerCase()) ?? "Home";
 }
 function navigate(name: string) {
@@ -67,7 +69,7 @@ function App({ s }: { s: Source }) {
     data: m,
     refresh,
     failure,
-  } = useData(() => s.load(w.address), String(w.address), 6000, version);
+  } = useData(() => s.load(w.address), String(w.address), page === "Aave" ? 0 : 6000, version);
   const [intent, setIntent] = useState<Order>();
   const [networkOpen, setNetworkOpen] = useState(false);
   function open(order: Order | "Wallet") {
@@ -93,6 +95,7 @@ function App({ s }: { s: Source }) {
   useEffect(() => {
     document.title = page === "Home" ? "Cairn" : page + " · Cairn";
   }, [page]);
+  if (page === "Aave") return <AaveView home={() => go("Home")} />;
   if (page === "Home") return <Landing go={go} m={m} error={failure} refresh={refresh} />;
   const a = m?.account;
   const health = a ? (a.debt ? decimal(a.health, 18) : "∞") : "Unavailable";
@@ -151,6 +154,7 @@ function App({ s }: { s: Source }) {
             </button>
           </div>
         </div>
+        {positions && <AaveLink />}
         {failure && (
           <p role="alert" className="warning">
             Could not refresh market data. {failure} <button onClick={refresh}>Retry</button>
@@ -598,15 +602,50 @@ function App({ s }: { s: Source }) {
     </div>
   );
 }
-const root = createRoot(document.getElementById("root")!);
-fetch("/deployment.json", { cache: "no-store" })
-  .then((r) => r.json())
-  .then((d) => root.render(<App s={marketSource(d)} />))
-  .catch((e) =>
-    root.render(
-      <Landing
-        go={() => document.getElementById("market")?.scrollIntoView()}
-        error={"Pool unavailable. Check deployment.json and reload. " + message(e)}
-      />,
-    ),
+// A direct lookup never needs a market manifest. Once a demo is mounted its
+// router keeps ownership of navigation, including the pending-transaction guard.
+function Site() {
+  const [page, setPage] = useState(currentPage);
+  const [source, setSource] = useState<Source | null>();
+  const standalone = import.meta.env.VITE_READ_ONLY === "true";
+  useEffect(() => {
+    if (source) return;
+    function update() {
+      setPage(currentPage());
+      if (currentPage() === "Aave") window.scrollTo({ top: 0, behavior: "instant" });
+    }
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, [source]);
+  useEffect(() => {
+    if (standalone || source !== undefined || page === "Aave") return;
+    const controller = new AbortController();
+    fetch("/deployment.json", { cache: "no-store", signal: controller.signal })
+      .then(async (r) => {
+        if (!r.ok) throw Error();
+        const d = await r.json();
+        if (d.chainId === 31337 && !["127.0.0.1", "localhost"].includes(location.hostname))
+          throw Error();
+        return marketSource(d);
+      })
+      .then((s) => {
+        if (!controller.signal.aborted) setSource(s);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSource(null);
+      });
+    return () => controller.abort();
+  }, [source, page]);
+  useEffect(() => {
+    if (!source) document.title = page === "Aave" ? "Aave V3 position check · Cairn" : "Cairn";
+  }, [source, page]);
+  if (!standalone && source) return <App s={source} />;
+  if (page === "Aave") return <AaveView home={() => navigate("Home")} />;
+  if (standalone || source === null) return <Landing go={navigate} standalone />;
+  return (
+    <main className="wrap">
+      <p role="status">Opening Cairn…</p>
+    </main>
   );
+}
+createRoot(document.getElementById("root")!).render(<Site />);

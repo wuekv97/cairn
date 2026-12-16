@@ -1,5 +1,6 @@
 import { Minus, Pause, Play, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { AaveLink } from "./Aave";
 import { Brand, Coin, Grove, Mountain, Pixel } from "./Alpine";
 import { pct, usd } from "./Chart";
 import type { Snapshot } from "./market";
@@ -26,6 +27,24 @@ const questions = [
   [
     "Who controls the pool?",
     "The pool contract holds the assets. A fixed administrator can change rates, caps and collateral limits immediately or pause new borrowing. Repayments remain available during a pause.",
+  ],
+];
+const baseQuestions = [
+  [
+    "Do I need to connect a wallet?",
+    "No. Enter any public Base address. This check never requests a signature or token approval.",
+  ],
+  [
+    "Where does my address go?",
+    "Only when you submit, the browser sends the address to the Base RPC provider named on the form. That provider can see your IP address. Cairn does not save the address or include it in a link.",
+  ],
+  [
+    "Which assets are included?",
+    "The snapshot covers collateral and debt across Aave V3 reserves on Base. It excludes other networks, ordinary wallet balances and deposits that do not count as collateral.",
+  ],
+  [
+    "How often does the result update?",
+    "Each check reads one block. Refresh the position to read a newer block. The page does not monitor your loan or send alerts.",
   ],
 ];
 const periods = [30, 90, 365];
@@ -97,11 +116,13 @@ function Planner({ m, go }: { m?: Snapshot; go: (p: string) => void }) {
   );
 }
 export function Landing({
+  standalone = false,
   go,
   m,
   error,
   refresh,
 }: {
+  standalone?: boolean;
   go: (page: string) => void;
   m?: Snapshot;
   error?: string;
@@ -125,7 +146,8 @@ export function Landing({
     for (const section of sections) observer.observe(section);
     return () => observer.disconnect();
   }, []);
-  const launch = () => go("Overview");
+  const launch = () => go(standalone ? "Aave" : "Overview");
+  const launchText = standalone ? "Check position" : "Launch app";
   return (
     <div className="landing" id="home">
       <header className="wrap">
@@ -138,12 +160,12 @@ export function Landing({
           }
         />
         <nav aria-label="Explore Cairn">
-          <a href="#market">Market</a>
-          <a href="#guide">Calculator</a>
+          {standalone ? <a href="#/aave">Aave V3</a> : <a href="#market">Market</a>}
+          <a href="#guide">{standalone ? "How it works" : "Calculator"}</a>
           <a href="#faq">FAQ</a>
         </nav>
         <button className="primary launch" onClick={launch}>
-          Launch app <Pixel name="up" />
+          {launchText} <Pixel name="up" />
         </button>
       </header>
       <main>
@@ -172,10 +194,14 @@ export function Landing({
                 </svg>
               </span>
             </h1>
-            <p>Supply USDC to earn interest, or use WETH and WBTC to borrow it.</p>
+            <p>
+              {standalone
+                ? "Check collateral, debt and liquidation risk on Aave V3 with a public Base address."
+                : "Supply USDC to earn interest, or use WETH and WBTC to borrow it."}
+            </p>
             <div className="actions">
               <button className="primary" onClick={launch}>
-                Explore market <Pixel name="up" />
+                {standalone ? "Check position" : "Explore market"} <Pixel name="up" />
               </button>
               <a className="text-cta" href="#guide">
                 How it works <Pixel name="down" />
@@ -190,67 +216,124 @@ export function Landing({
             {paused ? <Play /> : <Pause />}
           </button>
         </div>
-        <section id="market" aria-label="Current USDC rates and collateral terms">
-          <div className="wrap">
-            {error && (
-              <p className="warning" role="alert">
-                {error} {refresh && <button onClick={refresh}>Retry</button>}
-              </p>
-            )}
-            <dl className="figures">
-              {[
-                ["USDC supply APR", market && pct(market.supplyAPR)],
-                ["USDC borrow APR", market && pct(market.borrowAPR)],
-                ["WETH max LTV", m && pct(m.WETH.risk.ltv)],
-                ["WBTC max LTV", m && pct(m.WBTC.risk.ltv)],
-              ].map(([label, v]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{v ?? "—"}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </section>
-        <div id="guide" className="wrap editorial reveal">
-          <section>
-            <h2>
-              How interest
-              <br /> <em>works</em>
-            </h2>
-            <ol>
-              <li>
+        {standalone ? (
+          <>
+            <section id="market" aria-label="Position check details">
+              <dl className="figures wrap">
                 <div>
-                  <h3>Supplying USDC</h3>
-                  <p>
-                    Borrowers pay interest into the pool. Your share grows as interest accrues. You can
-                    withdraw up to the amount of cash available.
-                  </p>
+                  <dt>Protocol</dt>
+                  <dd>Aave V3</dd>
                 </div>
-              </li>
-              <li>
                 <div>
-                  <h3>Borrowing USDC</h3>
-                  <p>
-                    The more USDC is on loan, the higher the rate. Interest adds to your debt and reduces
-                    the margin before liquidation.
-                  </p>
+                  <dt>Network</dt>
+                  <dd>Base</dd>
                 </div>
-              </li>
-            </ol>
-            <button className="link" onClick={() => go("Protocol")}>
-              View protocol settings <Pixel name="up" />
-            </button>
-          </section>
-          <Planner m={m} go={go} />
-        </div>
+                <div>
+                  <dt>Access</dt>
+                  <dd>Read only</dd>
+                </div>
+                <div>
+                  <dt>Updates</dt>
+                  <dd>On demand</dd>
+                </div>
+              </dl>
+            </section>
+            <div id="guide" className="wrap editorial reveal">
+              <h2>
+                How it
+                <br />
+                <em>works</em>
+              </h2>
+              <section>
+                <ol>
+                  <li>
+                    <div>
+                      <h3>Enter a public address</h3>
+                      <p>Check any account on Base mainnet. Your wallet stays disconnected.</p>
+                    </div>
+                  </li>
+                  <li>
+                    <div>
+                      <h3>Read the position</h3>
+                      <p>
+                        Cairn reads collateral and debt from the Aave V3 pool at one block. A health
+                        factor below 1.00 means the position may be liquidated.
+                      </p>
+                    </div>
+                  </li>
+                </ol>
+                <button className="link" onClick={launch}>
+                  Check a position <Pixel name="arrow" />
+                </button>
+              </section>
+            </div>
+          </>
+        ) : (
+          <>
+            <section id="market" aria-label="Current USDC rates and collateral terms">
+              <div className="wrap">
+                {error && (
+                  <p className="warning" role="alert">
+                    {error} {refresh && <button onClick={refresh}>Retry</button>}
+                  </p>
+                )}
+                <dl className="figures">
+                  {[
+                    ["USDC supply APR", market && pct(market.supplyAPR)],
+                    ["USDC borrow APR", market && pct(market.borrowAPR)],
+                    ["WETH max LTV", m && pct(m.WETH.risk.ltv)],
+                    ["WBTC max LTV", m && pct(m.WBTC.risk.ltv)],
+                  ].map(([label, v]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{v ?? "—"}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <AaveLink />
+              </div>
+            </section>
+            <div id="guide" className="wrap editorial reveal">
+              <section>
+                <h2>
+                  How interest
+                  <br /> <em>works</em>
+                </h2>
+                <ol>
+                  <li>
+                    <div>
+                      <h3>Supplying USDC</h3>
+                      <p>
+                        Borrowers pay interest into the pool. Your share grows as interest accrues. You
+                        can withdraw up to the amount of cash available.
+                      </p>
+                    </div>
+                  </li>
+                  <li>
+                    <div>
+                      <h3>Borrowing USDC</h3>
+                      <p>
+                        The more USDC is on loan, the higher the rate. Interest adds to your debt and
+                        reduces the margin before liquidation.
+                      </p>
+                    </div>
+                  </li>
+                </ol>
+                <button className="link" onClick={() => go("Protocol")}>
+                  View protocol settings <Pixel name="up" />
+                </button>
+              </section>
+              <Planner m={m} go={go} />
+            </div>
+          </>
+        )}
         <section id="faq" className="reveal">
           <div className="wrap editorial">
             <div>
               <h2>Questions</h2>
             </div>
             <div className="answers">
-              {questions.map(([q, a], i) => (
+              {(standalone ? baseQuestions : questions).map(([q, a], i) => (
                 <div key={q}>
                   <h3>
                     <button
@@ -277,7 +360,7 @@ export function Landing({
           <div className="actions">
             <a href="#home">Back to top</a>
             <button onClick={launch}>
-              Launch app <Pixel name="up" />
+              {launchText} <Pixel name="up" />
             </button>
           </div>
         </div>

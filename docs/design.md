@@ -2,6 +2,10 @@
 
 [Product page](../portfolio-assets/landing-1440.png) · [Mobile product page](../portfolio-assets/landing-390.png) · [Market](../portfolio-assets/overview-1440.png) · [Mobile market](../portfolio-assets/overview-390.png)
 
+## Public address lookup
+
+The [Aave V3 check](aave.md) shows a [desktop](../portfolio-assets/aave-1440.png) or [mobile](../portfolio-assets/aave-390.png) address form with its provider and a read-only Base mainnet label. The static landing page describes the scope of the lookup. The test market links to it from the rates section and Portfolio. Results keep the exact checked address and block visible alongside the health factor.
+
 ## From a rate to a position
 
 The landing page shows the current supply and borrowing APRs for USDC and the maximum loan-to-value ratios for WETH and WBTC. A visitor can compare the simple interest on the same amount over 30, 90 or 365 days. The estimate uses the current contract rate, assumes a constant balance and excludes compounding, losses and fees. The calculation uses integer micro-USDC. A missing rate never becomes zero.
@@ -35,7 +39,7 @@ Start a fresh local stack. The recorder and Playwright use `PLAYWRIGHT_BASE_URL`
 
 ```bash
 npx playwright install chromium
-CAPTURE=1 npx playwright test landing.spec.ts panorama.spec.ts product.spec.ts
+CAPTURE=1 npx playwright test aave.spec.ts landing.spec.ts panorama.spec.ts product.spec.ts
 node tooling/figures.mjs
 node tooling/record.mjs
 ```
