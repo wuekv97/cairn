@@ -70,7 +70,7 @@ Anyone can submit a liquidation transaction. The keeper monitor scans borrowing 
 | Which branches ran? | Foundry recorded 35 of 35 pool branches and 8 of 8 oracle branches. The 31 local tests included two fuzz properties with 512 cases each. |
 | Can real feed proxies drive a loan? | A read-only fork of Base Sepolia at block 72,287,887 exercised both Chainlink proxies, a mixed-collateral draw, repayment and withdrawal using locally deployed test tokens. |
 | What did settlement cost locally? | The successful partial liquidation in the competing-keeper test used 173,348 gas. In a separate controlled comparison, checkpointing after one day added 26,551 gas over an immediate checkpoint. |
-| What did the browser tests verify? | Ten Playwright tests passed, including transactions against Anvil, price failure, a rejected wallet network switch, keyboard interactions and layouts from 390 to 1,920 pixels wide. |
+| What did the browser tests verify? | Thirteen Playwright tests passed, including transactions against Anvil, price failure, a rejected wallet network switch, keyboard interactions and layouts from 390 to 1,920 pixels wide. |
 
 The [benchmark notes](../docs/contracts-tests.md) include commands and measurement conditions. The [findings register](../docs/contracts-findings.md) tracks remediations and remaining risks. The [financial model](../docs/protocol.md) explains the close factor, rounding rules and utilization curve.
 

@@ -22,7 +22,7 @@ The project brings two collateral assets into a shared USDC pool. Borrowers can 
 
 The most consequential design change came from a simple example. Two suppliers contributed 750 USDC each. A price drop left only 1,000 USDC recoverable from a fully drawn pool. Recording the loss later could have allowed the first supplier to leave with 750 and the second with 250. Cairn now recognizes the shortfall during the final seizure. Each supplier's claim becomes 500 USDC immediately.
 
-That example lives in the test suite. Other tests change prices between quote and execution, interrupt oracle updates and check how fractional interest accumulates across many small intervals. Ten browser tests exercise the application, including real local transactions and wallet recovery.
+That example lives in the test suite. Other tests change prices between quote and execution, interrupt oracle updates and check how fractional interest accumulates across many small intervals. Thirteen browser tests exercise the application, including real local transactions and wallet recovery.
 
 The demonstration runs on Anvil with test tokens and simulated prices. A historical Base Sepolia fork separately verifies the Chainlink integration. This independent engineering project has no public deployment or external audit.
 
