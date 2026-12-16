@@ -8,6 +8,7 @@ for (const [width, height] of [
   test("The alpine home, rate planner and direct navigation at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/");
+    await expect(page).toHaveTitle("Cairn");
     await expect(page.locator(".figures dd").first()).toContainText("%");
     await page.evaluate(() => document.fonts.ready);
     await page.getByRole("button", { name: "Pause landscape" }).click();
@@ -77,6 +78,7 @@ for (const [width, height] of [
     await page.getByRole("button", { name: "Cairn home" }).click();
     await expect(page.locator("#market")).toBeVisible();
     await page.goBack();
+    await expect(page).toHaveTitle("Overview · Cairn");
     await expect(page.getByRole("heading", { name: "Market overview" })).toBeVisible();
   });
 }

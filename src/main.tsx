@@ -91,7 +91,7 @@ function App({ s }: { s: Source }) {
     return () => window.removeEventListener("hashchange", update);
   }, [page, w.pending]);
   useEffect(() => {
-    document.title = page === "Home" ? "Cairn — Onchain lending" : page + " · Cairn";
+    document.title = page === "Home" ? "Cairn" : page + " · Cairn";
   }, [page]);
   if (page === "Home") return <Landing go={go} m={m} error={failure} refresh={refresh} />;
   const a = m?.account;
