@@ -26,7 +26,6 @@ contract CairnPool is ReentrancyGuard {
     error Unsafe();
     error Healthy();
     error Slippage();
-    error Backed();
     error InexactTransfer();
 
     event Supply(address indexed user, uint256 amount);
@@ -97,7 +96,6 @@ contract CairnPool is ReentrancyGuard {
     uint256 public borrowCap = 8_000_000e6;
     uint256 public cash;
     uint256 public badDebt;
-    uint256 public epoch;
     uint256 public totalLP;
     uint256 public totalShares;
     uint256 public lastAccrual;
@@ -105,7 +103,7 @@ contract CairnPool is ReentrancyGuard {
     uint256 private remainder;
     Rates private model = Rates(0.02e18, 0.8e18, 0.06e18, 0.6e18);
     mapping(address => Risk) private risks;
-    mapping(uint256 => mapping(address => uint256)) private lp;
+    mapping(address => uint256) private lp;
     mapping(address => uint256) public shares;
     mapping(address => uint256) public principal;
     mapping(address => mapping(address => uint256)) public collateral;
@@ -248,7 +246,7 @@ contract CairnPool is ReentrancyGuard {
 
     /// @notice LP claim before the available cash constraint.
     function supplied(address user) public view returns (uint256) {
-        return totalLP == 0 ? 0 : Math.mulDiv(lp[epoch][user], cash + _debt(), totalLP);
+        return totalLP == 0 ? 0 : Math.mulDiv(lp[user], cash + _debt(), totalLP);
     }
 
     function _value(Account memory p, address asset, uint256 amount) private view {
@@ -269,8 +267,21 @@ contract CairnPool is ReentrancyGuard {
         _value(p, weth, p.eth);
         _value(p, wbtc, p.btc);
         p.health = p.debt == 0 ? ALL : Math.mulDiv(p.threshold, WAD, p.debt);
-        uint256 room = Math.saturatingSub(borrowCap, _debt());
+        uint256 book = _debt();
+        uint256 room = Math.saturatingSub(borrowCap, book);
         if (!paused) p.available = Math.min(Math.min(cash, room), Math.saturatingSub(p.capacity, p.debt));
+        // The last micro-unit of apparent headroom can be consumed by debt-share rounding.
+        if (p.available > 0 && totalShares > 0) {
+            uint256 minted = _newShares(p.available, book);
+            uint256 afterDraw = Math.mulDiv(
+                shares[user] + minted, book + p.available, totalShares + minted, Math.Rounding.Ceil
+            );
+            if (afterDraw > p.capacity) --p.available;
+        }
+    }
+
+    function _newShares(uint256 amount, uint256 book) private view returns (uint256) {
+        return totalShares == 0 ? amount * SCALE : Math.mulDiv(amount, totalShares, book, Math.Rounding.Ceil);
     }
 
     function _collect(IERC20 token, uint256 amount) private {
@@ -286,7 +297,7 @@ contract CairnPool is ReentrancyGuard {
         uint256 minted = totalLP == 0 ? amount * SCALE : Math.mulDiv(amount, totalLP, assets);
         if (minted == 0) revert InvalidAmount();
         totalLP += minted;
-        lp[epoch][msg.sender] += minted;
+        lp[msg.sender] += minted;
         cash += amount;
         emit Supply(msg.sender, amount);
         _collect(usdc, amount);
@@ -299,9 +310,9 @@ contract CairnPool is ReentrancyGuard {
         if (amount == 0 || amount > claim) revert InvalidAmount();
         if (amount > cash) revert InsufficientLiquidity();
         uint256 burn = amount == claim
-            ? lp[epoch][msg.sender]
+            ? lp[msg.sender]
             : Math.mulDiv(amount, totalLP, cash + borrowed, Math.Rounding.Ceil);
-        lp[epoch][msg.sender] -= burn;
+        lp[msg.sender] -= burn;
         totalLP -= burn;
         cash -= amount;
         emit Withdraw(msg.sender, amount);
@@ -347,9 +358,7 @@ contract CairnPool is ReentrancyGuard {
         if (amount == 0) revert InvalidAmount();
         if (amount > cash) revert InsufficientLiquidity();
         if (amount + borrowed > borrowCap) revert CapExceeded();
-        uint256 minted = totalShares == 0
-            ? amount * SCALE
-            : Math.mulDiv(amount, totalShares, borrowed, Math.Rounding.Ceil);
+        uint256 minted = _newShares(amount, borrowed);
         totalShares += minted;
         shares[msg.sender] += minted;
         borrowed += amount;
@@ -415,20 +424,14 @@ contract CairnPool is ReentrancyGuard {
         collateral[user][asset] -= seize;
         risks[asset].total -= seize;
         emit Liquidate(user, asset, msg.sender, amount, seize);
+        // No LP can exit between collateral exhaustion and recognition of the realized loss.
+        if (shares[user] != 0 && collateral[user][weth] == 0 && collateral[user][wbtc] == 0) {
+            uint256 due = debtOf(user);
+            uint256 lost = _reduce(user, due, due);
+            badDebt += lost;
+            emit Loss(user, lost);
+        }
         _collect(usdc, amount);
         IERC20(asset).safeTransfer(msg.sender, seize);
-    }
-
-    /// @notice Socialize uncollectible receivables only when no collateral remains.
-    function writeOff(address user) external active nonReentrant settle {
-        if (collateral[user][weth] != 0 || collateral[user][wbtc] != 0) revert Backed();
-        uint256 due = debtOf(user);
-        uint256 lost = _reduce(user, due, due);
-        badDebt += lost;
-        if (cash + borrowed == 0) {
-            totalLP = 0;
-            ++epoch;
-        }
-        emit Loss(user, lost);
     }
 }

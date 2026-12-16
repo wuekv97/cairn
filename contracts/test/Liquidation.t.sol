@@ -55,23 +55,19 @@ contract LiquidationTest is Setup {
         provide(2_000e6);
         position(1_500e6);
         eth.set(1050e8);
-        vm.expectRevert(CairnPool.Backed.selector);
-        pool.writeOff(B);
+        assert(pool.badDebt() == 0 && pool.debtOf(B) > 0);
         (uint256 paid, uint256 seized) = pool.previewLiquidation(B, e, ALL);
         assert(paid == 1_000e6 && seized == 1e18);
         vm.prank(C);
         pool.liquidate(B, e, ALL, seized);
-        assert(pool.debtOf(B) == 500e6 && pool.supplied(A) == 2_000e6);
-        pool.writeOff(B);
         assert(pool.debtOf(B) == 0 && pool.badDebt() == 500e6 && pool.supplied(A) == 1500e6);
-        vm.expectRevert(CairnPool.InvalidAmount.selector);
-        pool.writeOff(B);
+
         vm.prank(A);
         pool.withdraw(ALL);
         assert(pool.cash() == 0);
     }
 
-    function testLossToZeroRestartsSupplierBook() public {
+    function testWithdrawalAfterLossBurnsAllSupplierShares() public {
         provide(1500e6);
         position(1500e6);
         eth.set(1050e8);
@@ -79,11 +75,25 @@ contract LiquidationTest is Setup {
         pool.liquidate(B, e, ALL, 1e18);
         vm.prank(A);
         pool.withdraw(1000e6);
-        pool.writeOff(B);
-        assert(pool.epoch() == 1 && pool.totalLP() == 0 && pool.totalShares() == 0);
+        assert(pool.totalLP() == 0 && pool.totalShares() == 0);
         vm.prank(C);
         pool.supply(1000e6);
         assert(pool.supplied(A) == 0 && pool.supplied(C) == 1000e6);
+    }
+
+    function testLossAllocatedProRataBeforeFirstExit() public {
+        provide(750e6);
+        vm.prank(C);
+        pool.supply(750e6);
+        position(1500e6);
+        eth.set(1050e8);
+        vm.prank(C);
+        pool.liquidate(B, e, ALL, 1e18);
+        assert(pool.badDebt() == 500e6);
+        assert(pool.supplied(A) == 500e6 && pool.supplied(C) == 500e6);
+        vm.prank(A);
+        pool.withdraw(ALL);
+        assert(pool.cash() == 500e6 && pool.supplied(C) == 500e6);
     }
 
     function testBothLegsBeforeLoss() public {
@@ -97,10 +107,8 @@ contract LiquidationTest is Setup {
         btc.set(20_000e18);
         vm.startPrank(C);
         pool.liquidate(B, e, ALL, 1e18);
-        vm.expectRevert(CairnPool.Backed.selector);
-        pool.writeOff(B);
+        assert(pool.badDebt() == 0 && pool.debtOf(B) > 0);
         pool.liquidate(B, b, ALL, 1e6);
-        pool.writeOff(B);
         assert(pool.totalShares() == 0 && pool.badDebt() > 800e6);
     }
 
@@ -126,6 +134,6 @@ contract LiquidationTest is Setup {
         assert(seize <= 1e18 && seize * quote * 100 <= paid * 105 * 1e18);
         vm.prank(C);
         pool.liquidate(B, e, maxPay, seize);
-        assert(pool.collateral(B, e) + seize == 1e18 && pool.debtOf(B) + paid == 1500e6);
+        assert(pool.collateral(B, e) + seize == 1e18 && pool.debtOf(B) + paid + pool.badDebt() == 1500e6);
     }
 }

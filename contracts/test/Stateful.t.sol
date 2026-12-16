@@ -53,9 +53,9 @@ contract ActorHandler {
     function borrow(uint256 seed, uint96 amount) external {
         address user = actor(seed);
         uint256 limit = pool.account(user).available;
-        if (limit <= 1) return;
+        if (limit == 0) return;
         vm.prank(user);
-        pool.borrow(1 + amount % (limit - 1));
+        pool.borrow(1 + amount % limit);
         CairnPool.Account memory p = pool.account(user);
         assert(p.debt <= p.capacity);
     }
@@ -82,7 +82,7 @@ contract ActorHandler {
             vm.prank(address(13));
             pool.liquidate(user, weth, pay, seize);
         }
-        if (pool.collateral(user, weth) == 0 && pool.debtOf(user) > 0) pool.writeOff(user);
+        if (pool.collateral(user, weth) == 0) assert(pool.debtOf(user) == 0);
     }
 }
 

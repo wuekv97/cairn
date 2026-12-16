@@ -16,6 +16,21 @@ contract PoolTest is Setup {
         new CairnPool(address(usdc), e, e, oracle, A);
     }
 
+    function testMaxDrawAfterInterest() public {
+        provide(5000e6);
+        position(1000e6);
+        vm.warp(block.timestamp + 1 days);
+        vm.startPrank(C);
+        pool.deposit(e, 1e18);
+        CairnPool.Account memory p = pool.account(C);
+        assert(p.available == p.capacity - 1);
+        vm.expectRevert(CairnPool.Unsafe.selector);
+        pool.borrow(p.capacity);
+        pool.borrow(p.available);
+        assert(pool.debtOf(C) == p.capacity);
+        assert(pool.account(C).available == 0);
+    }
+
     function testMixedCollateral() public {
         provide(100_000e6);
         vm.startPrank(B);
@@ -183,8 +198,6 @@ contract PoolTest is Setup {
         pool.redeem(b, 1);
         vm.expectRevert(CairnPool.Unsupported.selector);
         pool.deposit(A, 1);
-        vm.expectRevert(CairnPool.InvalidAmount.selector);
-        pool.writeOff(B);
     }
 
     function testPauseRecovery() public {
@@ -199,8 +212,6 @@ contract PoolTest is Setup {
         pool.borrow(1);
         vm.expectRevert(CairnPool.Paused.selector);
         pool.liquidate(B, e, 1, 0);
-        vm.expectRevert(CairnPool.Paused.selector);
-        pool.writeOff(B);
         vm.expectRevert(CairnPool.Paused.selector);
         pool.redeem(e, 1);
         pool.deposit(e, 1e18);
