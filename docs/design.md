@@ -1,6 +1,6 @@
 # Cairn interface
 [Morpho's vault list](https://app.morpho.org/vaults) places liquidity and rate beside exposure. [Aave's risk explanation](https://aave.com/help/borrowing/liquidations) connects a numerical factor to its liquidation boundary. Cairn separates pool capacity from account health and keeps liquidity actions beside the aggregate market. A chart shows actual pool checkpoints with an accessible text summary and date range controls. Compare [OpenZeppelin's rounding discussion](https://docs.openzeppelin.com/contracts/5.x/erc4626) and [sequencer guidance](https://docs.chain.link/data-feeds/l2-sequencer-feeds).
- 
+
 DM Sans at 13–16 px for data, 32–44 px for key values, Plex Mono for technical identifiers. Warm paper, green ink, spruce primary, mint for rates and amber for warnings. Stacked stones mark the pool. 4 px spacing scale, 12-column desktop with an 8/4 split, thin rules and restrained corners. No floating shadows outside native modal surfaces. Stack at tablet widths. Keep labels visible on phones and let long identifiers wrap. Selected tabs have a line or filled surface. Use keyboard-operable controls, labeled fields, visible focus, native dialog dismissal, explicit approval, pending and receipt states. Unavailable reads get an explanation and retry. Never render missing prices as zero.
 
 ## Interface contract

@@ -35,6 +35,7 @@ cleanup() {
     if [[ -f "$scratch/saved" ]]; then cp "$scratch/saved" "$manifest"; else rm -f "$manifest"; fi
   fi
   rm -f "$scratch/seed" "$scratch/saved"
+  if [[ -d "$scratch/web" ]]; then rm -rf "$scratch/web"; fi
   rmdir "$scratch"
 }
 trap cleanup EXIT
@@ -60,6 +61,20 @@ kill -0 "$anvil_pid"
 tsx scripts/deploy.ts
 cp "$manifest" "$scratch/seed"
 echo "Local test assets only. Open $origin and use the demo wallet."
+if [[ ${1:-} == --test ]]; then
+  vite build --outDir "$scratch/web"
+  vite preview --outDir "$scratch/web" --host 127.0.0.1 --port "$VITE_PORT" --strictPort &
+  vite_pid=$!
+  export PLAYWRIGHT_BASE_URL=$origin
+  for i in {1..100}; do
+    kill -0 "$vite_pid"
+    if curl --silent --fail "$origin/deployment.json" >/dev/null; then break; fi
+    sleep .1
+  done
+  npm run keeper
+  npm run test:ui
+  exit
+fi
 vite --host 127.0.0.1 --port "$VITE_PORT" --strictPort &
 vite_pid=$!
 while kill -0 "$anvil_pid" 2>/dev/null && kill -0 "$vite_pid" 2>/dev/null; do sleep 1; done

@@ -61,3 +61,7 @@ npm run keeper
 ```
 
 See [validation and benchmarks](contracts-tests.md) and [Base Sepolia operations](deploy.md).
+
+## Production browser checks
+
+With the default ports free, run `npm run local -- --test` after installing Chromium. The launcher compiles an isolated production web bundle against a disposable deployment, runs the keeper and browser suite through Vite preview and cleans up. The release dist directory is untouched. Interactive development still uses Vite's development server.

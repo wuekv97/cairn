@@ -7,5 +7,7 @@
       "style": { "noNonNullAssertion": "off" }
     }
   },
-  "files": { "includes": ["src/**", "tests/**", "tooling/**", "*.ts"] }
+  "files": {
+    "includes": ["src/**", "tests/**", "tooling/**", "*.ts", "scripts/**", "!!scripts/abis.ts"]
+  }
 }

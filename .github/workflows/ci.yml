@@ -57,23 +57,15 @@ jobs:
           PATH="$RUNNER_TEMP/cairn-scan/bin:$PATH" node scripts/scan.mjs
       - name: Biome, strict type checking and static app bundle
         run: |
+          node tooling/notices.mjs
+          git diff --exit-code public/THIRD_PARTY.txt
           npm run lint
           node --test tests/keeper.node.mjs
           npm run build
       - name: Seed a disposable market and test browser workflows
         run: |
           npx playwright install --with-deps chromium
-          bash tooling/local.sh > /tmp/cairn-startup.log 2>&1 &
-          launcher=$!
-          trap 'kill -TERM "$launcher" 2>/dev/null || true' EXIT
-          for i in {1..120}; do
-            kill -0 "$launcher" || { cat /tmp/cairn-startup.log; exit 1; }
-            if curl -sf http://127.0.0.1:5173/deployment.json > /dev/null; then break; fi
-            sleep 1
-          done
-          curl -fsS http://127.0.0.1:5173/deployment.json
-          npm run keeper
-          npm run test:ui
+          npm run local -- --test
       - name: Package unconfigured application and validation evidence
         run: |
           mkdir -p release
