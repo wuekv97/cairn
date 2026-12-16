@@ -99,7 +99,7 @@ function App({ s }: { s: Source }) {
             </h1>
             <p>
               {net.chain.name} · Test assets{" "}
-              {d.mockFeeds ? "and simulated prices" : "with external price feeds"}
+              {d.mockFeeds ? "and simulated prices · Anvil time" : "with external price feeds"}
             </p>
           </div>
           <div className="actions">
@@ -221,9 +221,16 @@ function App({ s }: { s: Source }) {
                       </div>
                     </div>
                   </section>
-                  <div className="row sub">
+                  <div className="row sub mint">
                     <h2>Wallet · {usd(m.stable)} USDC</h2>
-                    <button onClick={() => open({ action: "Faucet" })}>Mint test USDC</button>
+                    <div className="actions">
+                      <button onClick={() => open({ action: "Faucet" })}>Mint test USDC</button>
+                      {symbols.map((symbol) => (
+                        <button key={symbol} onClick={() => open({ action: "Faucet", symbol })}>
+                          Mint test {symbol}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </>
               ))}
@@ -382,6 +389,7 @@ function App({ s }: { s: Source }) {
             {(page === "Protocol" || (positions && account)) && (
               <>
                 <h2 className="sub">Recent transactions</h2>
+                <p>Up to 30 events in the last 9,000 blocks.</p>
                 <section className="panel">
                   {!m.logs
                     ? "History unavailable."

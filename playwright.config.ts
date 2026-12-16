@@ -5,7 +5,7 @@ export default defineConfig({
   timeout: 120000,
   expect: { timeout: 15000 },
   use: {
-    baseURL: "http://127.0.0.1:5173",
+    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:5173",
     viewport: { width: 1440, height: 900 },
     timezoneId: "UTC",
     locale: "en-US",

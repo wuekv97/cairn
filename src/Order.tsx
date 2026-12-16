@@ -9,7 +9,7 @@ export type Action =
 export type Order = { action: Action; symbol?: AssetSymbol };
 export function Ticket({
   source: s,
-  order: { action, symbol = "WETH" },
+  order,
   state: m,
   wallet: w,
 }: {
@@ -18,10 +18,16 @@ export function Ticket({
   state: Snapshot;
   wallet: ReturnType<typeof useWallet>;
 }) {
+  const { action, symbol = "WETH" } = order;
   const [value, setValue] = useState("");
   const [all, setAll] = useState(false);
   const [target, setTarget] = useState<string>(s.d.unhealthy === zeroAddress ? "" : s.d.unhealthy);
-  const token = action === "Deposit" || action === "Redeem" ? symbol : "USDC";
+  const token =
+    action === "Faucet"
+      ? (order.symbol ?? "USDC")
+      : action === "Deposit" || action === "Redeem"
+        ? symbol
+        : "USDC";
   const decimals = precision[token];
   const asset = s.tokens[token];
   const { client } = s.net;
@@ -33,7 +39,7 @@ export function Ticket({
     Borrow: m.account?.available ?? 0n,
     Repay: m.debt,
     Liquidate: m.stable,
-    Faucet: 10000_000000n,
+    Faucet: 10000n * 10n ** BigInt(decimals),
   }[action];
   let amount = 0n;
   try {
@@ -50,12 +56,13 @@ export function Ticket({
             args: [target, s.tokens[symbol], amount],
           })
         : undefined,
-    target + amount,
+    target + ":" + String(amount),
     12000,
   );
   const approved = action === "Repay" && all ? amount + amount / 10000n + 1n : amount;
   const input = ["Deposit", "Supply", "Repay", "Liquidate"].includes(action);
-  const invalid = amount <= 0n || amount > cap || (action === "Liquidate" && !quote.data);
+  const invalid =
+    amount <= 0n || amount > cap || (action === "Liquidate" && (!quote.data || !!quote.failure));
   async function submit() {
     if (!w.address || invalid) return;
     const account = w.address;
@@ -124,7 +131,7 @@ export function Ticket({
         <button
           className="link"
           onClick={() => {
-            setValue(formatUnits(cap, decimals));
+            setValue(formatUnits(action === "Borrow" ? (cap * 9999n) / 10000n : cap, decimals));
             setAll(true);
           }}
         >
@@ -160,7 +167,13 @@ export function Ticket({
         <p>
           Borrow APR {pct(m.market.borrowAPR)} · Estimated health after borrowing{" "}
           {amount + m.debt ? decimal((m.account.threshold * 10n ** 18n) / (amount + m.debt), 18) : "∞"}.
-          Liquidation starts below 1.00.
+          Liquidation starts below 1.00. Max leaves 0.01% for rounding and interest.
+        </p>
+      )}
+      {action === "Redeem" && m.debt > 0n && (
+        <p>
+          Max selects your entire deposit. The pool rejects withdrawals that leave insufficient
+          collateral for your debt.
         </p>
       )}
       {action === "Supply" && (

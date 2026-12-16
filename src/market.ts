@@ -30,7 +30,12 @@ type Activity = {
 };
 export function marketSource(d: Deployment) {
   if (![31337, 84532].includes(d.chainId)) throw Error("Use Anvil or Base Sepolia.");
-  const net = network(d.chainId, 31337, 8545, import.meta.env.VITE_BASE_RPC);
+  const net = network(
+    d.chainId,
+    31337,
+    Number(import.meta.env.VITE_ANVIL_PORT ?? 8545),
+    import.meta.env.VITE_BASE_RPC,
+  );
   const client = net.client;
   const pool = { abi: poolAbi, address: d.pool } as const;
   const tokens = { WETH: d.weth, WBTC: d.wbtc, USDC: d.usdc };

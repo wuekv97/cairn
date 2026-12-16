@@ -114,7 +114,9 @@ export function History({ points, market }: { points?: Point[]; market: Snapshot
             })}
           </div>
           <small>
-            {focus ? new Date(focus.time * 1000).toUTCString() : "USDC · Pool checkpoints, UTC"}
+            {focus
+              ? new Date(focus.time * 1000).toUTCString()
+              : "UTC · " + usd(lo) + " – " + usd(hi) + " · Up to 180 checkpoints"}
           </small>
         </>
       ) : (
@@ -133,7 +135,7 @@ export function Gauge({ market: m, kink }: { market: Snapshot["market"]; kink: b
     <section className="gauge panel">
       <div className="row">
         <span>Pool utilization</span>
-        <small>USDC</small>
+        <small style={{ color: "#ffce88" }}>Rate kink · {pct(kink)}</small>
       </div>
       <div className="meter">
         <svg viewBox="0 0 300 154" role="img" aria-label={"Utilization " + pct(m.utilization)}>

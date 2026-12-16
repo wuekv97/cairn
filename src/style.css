@@ -637,3 +637,50 @@ hr {
     margin-top: 24px;
   }
 }
+.mint,
+.mint .actions {
+  flex-wrap: wrap;
+}
+@media (min-width: 861px) {
+  .asset {
+    grid-template-columns: 1.55fr 1.1fr 0.9fr 1.08fr 0.7fr 120px;
+  }
+  .asset:has(.actions button + button) {
+    grid-template-columns: 1.35fr 1.1fr 1fr 1fr 0.7fr 210px;
+  }
+  .asset:has(.actions button + button) > div {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  .assets:has(.actions button + button) .heading {
+    grid-template-columns: 1.35fr 1.1fr 1fr 1fr 0.7fr 210px;
+  }
+}
+@media (min-width: 861px) and (max-height: 940px) {
+  .title {
+    margin: 24px 0 18px;
+  }
+  .mast .wrap {
+    height: 68px;
+  }
+  .graph {
+    height: 152px;
+  }
+  .meter {
+    width: 75%;
+    margin: 12px auto;
+  }
+  .panel {
+    padding-block: 22px;
+  }
+  .summary {
+    padding-block: 15px;
+    margin-bottom: 21px;
+  }
+  .sub {
+    margin: 20px 0 12px;
+  }
+  .asset {
+    padding-block: 14px;
+  }
+}
