@@ -1,41 +1,59 @@
-# Cairn
+<p align="center">
+  <a href="https://cairnmarkets.com/"><img src="portfolio-assets/cover.png" alt="Cairn, a collateralized USDC lending app with a pixel-art alpine landscape and a market dashboard" width="100%"></a>
+</p>
 
-A single USDC liquidity pool with overcollateralized loans against WETH and WBTC. A borrower can combine both assets, see the effect of a draw on health and repay through a price outage. Suppliers share interest and any realized loss.
+<h1 align="center">Cairn</h1>
 
-![Cairn showing the borrowing history, pool utilization and collateral terms of a seeded Anvil market](portfolio-assets/overview-1440.png)
+<p align="center">
+  Collateralized USDC lending with a Solidity pool, a price oracle adapter and a React app.<br>
+  Borrow against WETH and WBTC together, and see your health factor before you sign.
+</p>
 
-[Product page](portfolio-assets/landing-1440.png) · [Mobile market](portfolio-assets/overview-390.png) · [Local recording](portfolio-assets/demo.mp4) · [Financial model](docs/protocol.md) · [Test evidence](docs/contracts-tests.md) · [Threat model](docs/threat-model.md)
+<p align="center">
+  <a href="https://cairnmarkets.com/"><b>Website</b></a> ·
+  <a href="https://cairnmarkets.com/#/overview"><b>Live testnet app</b></a> ·
+  <a href="portfolio-assets/case-study.md"><b>Case study</b></a> ·
+  <a href="portfolio-assets/demo.mp4"><b>Demo video</b></a>
+</p>
 
-**Review build for test assets only.** This screenshot shows transactions on a disposable Anvil chain with deliberately simulated prices. All three tokens are freely mintable. The contracts have not undergone a professional audit.
+<p align="center">
+  <a href="https://github.com/wuekv97/cairn/actions/workflows/ci.yml"><img src="https://github.com/wuekv97/cairn/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <img src="https://img.shields.io/badge/Solidity-0.8.30-073b34?logo=solidity" alt="Solidity 0.8.30">
+  <img src="https://img.shields.io/badge/Foundry-1.7.1-073b34" alt="Foundry 1.7.1">
+  <img src="https://img.shields.io/badge/React-19-073b34?logo=react" alt="React 19">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ff7a29" alt="MIT license"></a>
+</p>
 
-## Live test markets
+![Depositing WETH, borrowing USDC and repaying the loan in Cairn](portfolio-assets/demo.gif)
 
-The [live testnet app](docs/live.md) reads the deployed market, prices, balances and pool activity while disconnected. Choose **Connect wallet** to use an injected test wallet. Open **Portfolio** to check gas, mint test tokens and supply USDC. Deposit WETH or WBTC, then borrow against it. Your wallet confirms each transaction, including any token approval. The dashboard refreshes after receipts and checks for new data every five seconds while visible.
+> [!NOTE]
+> Cairn is an engineering project for test assets. Its tokens have no monetary value and the contracts have not had a professional audit.
 
-Fieldnet Testnet is an operator-run network with test gas and operator-relayed Coinbase Exchange prices. A separate [Base Sepolia deployment workflow](docs/deploy.md) uses Chainlink feeds. All lending balances and tokens in both profiles are for testing.
+## Highlights
 
-## Optional offline market preview
+- **One credit limit for two assets.** WETH and WBTC back a single USDC loan. The app shows the effect of each draw on account health.
+- **Losses settle in the liquidation itself.** When a liquidator takes the last collateral, the pool writes off the remaining debt in the same transaction. Suppliers share the loss in proportion to their claims, whoever withdraws first. The [case study](portfolio-assets/case-study.md) walks through the bug this fixed.
+- **Repayment works during a price outage.** A stale or invalid price blocks new borrowing and liquidation. Borrowers can still repay and add collateral.
+- **Integer math from contract to form.** Debt rounds up, collateral rounds down, and interest too small to book carries over to the next checkpoint.
+- **Read-only Aave V3 lookup.** Enter a public address to see its collateral, debt and liquidation risk on Base mainnet. No wallet needed.
 
-Run `npm ci` and `VITE_WALLET_READONLY=true npm run build` to produce the [hosted wallet preview](docs/hosted.md). Serve `dist` at the site root. The landing calculator and four dashboard pages use a captured Anvil market. **Connect wallet** lets you select an injected provider to view your real address, network and native balance. **Preview without wallet** opens the same sample portfolio and order forms. All amounts in the market and order previews belong to the sample. This build cannot request signatures or send transactions.
+## Screens
 
-## Check a position on Base
+| Market overview | Portfolio |
+| --- | --- |
+| ![Borrowing history, pool utilization and collateral terms](portfolio-assets/overview-1440.png) | ![Loan balance, health factor and collateral](portfolio-assets/portfolio-1440.png) |
+| **Markets** | **Protocol** |
+| ![WETH and WBTC market terms](portfolio-assets/markets-1440.png) | ![Deployed addresses, risk settings and recent transactions](portfolio-assets/protocol-1440.png) |
 
-The [read-only Aave V3 view](docs/aave.md) works independently of the Cairn test pool. Enter a public address at `/#/aave` to see collateral, debt and liquidation risk at one Base mainnet block. Only an explicit check sends the address to the displayed RPC provider. The view requires no wallet connection or transaction.
+<p align="center">
+  <img src="portfolio-assets/landing-390.png" alt="Cairn landing page on a phone" width="30%">
+  <img src="portfolio-assets/overview-390.png" alt="Market overview on a phone" width="30%">
+  <img src="portfolio-assets/portfolio-390.png" alt="Portfolio on a phone" width="30%">
+</p>
 
-For the standalone Aave page only, run `npm ci` and `VITE_READ_ONLY=true npm run build`. The output excludes the deployment manifest. A normal local demo also links to the check from the landing page and Portfolio.
+The screenshots show a seeded local chain with simulated prices.
 
-## Run a market
-
-Use macOS or Linux with Node 22.23.2, npm 10, Git symlinks, Bash and curl. The first run downloads npm dependencies and the pinned Solidity compiler. No browser extension, API key or global Foundry installation is required.
-
-```bash
-npm ci
-npm run local
-```
-
-Open [Cairn](http://127.0.0.1:5173) to compare supply and borrowing rates. The calculator estimates interest over 30 days, 90 days or a year. Choose **Launch app** or [go straight to the market](http://127.0.0.1:5173/#/overview). Choose **Connect wallet** and **Use local wallet**. Deposit 0.25 WETH, open Portfolio and borrow 100 USDC. Compare the health factor before and after the draw. Repay 50, then use Max to clear the balance. Markets includes an eligible WBTC borrower for testing a liquidation. Ctrl+C discards the stack. See [local setup](docs/local.md) for ports and a longer walkthrough.
-
-## How a position works
+## How it works
 
 ```mermaid
 flowchart LR
@@ -48,43 +66,69 @@ flowchart LR
   Pool -->|seized collateral| Keeper
 ```
 
-- [CairnPool](contracts/src/CairnPool.sol) accounts for cash, nontransferable LP claims, debt shares, interest carried between checkpoints and collateral. Supply is limited by the cap. Withdrawals require cash. A utilization curve sets variable APRs.
-- [CairnOracle](contracts/src/CairnOracle.sol) checks price rounds, age and precision. The adapter can enforce an L2 recovery delay. Both local feeds are synthetic. A historical Base Sepolia fork exercised live feed proxy code without a broadcast.
-- The [React client](src/main.tsx) queries a specific block using viem. Quotes use integer units. The wallet flow simulates transactions, obtains approvals where needed and refreshes after receipts. The display rounds down for presentation. Check the exact amount in the form.
-- A [read-only keeper](scripts/keeper.ts) reports eligible positions. A funded actor must execute the transaction. The contract checks the close factor and minimum collateral before settlement. Exhaustion of the last collateral leg books remaining losses atomically.
+| Part | What it does |
+| --- | --- |
+| [CairnPool](contracts/src/CairnPool.sol) | Tracks cash, supplier shares, debt shares, collateral and accrued interest. A utilization curve sets the rates. |
+| [CairnOracle](contracts/src/CairnOracle.sol) | Checks each price's round, age and precision. Can enforce a recovery delay after an L2 outage. |
+| [React client](src/main.tsx) | Reads each market update at one block through viem, simulates transactions and handles approvals. |
+| [Keeper monitor](scripts/keeper.ts) | Lists positions that can be liquidated. Read-only, holds no key. |
 
-## Verify the build
+**Stack:** Solidity, Foundry, OpenZeppelin, TypeScript, React, viem, Vite, Playwright, GitHub Actions.
 
-Use a second terminal for the first group while the disposable market is running. The tests revert snapshots, so avoid concurrent manual transactions.
+## Run it locally
+
+You need macOS or Linux with Node 22.14 or later, npm 10, Bash and curl. The setup needs no API key, wallet extension or global Foundry install.
 
 ```bash
-npm run keeper
-npx tsx scripts/benchmark.ts
-npx playwright install chromium
-npm run test:ui
+npm ci
+npm run local
 ```
 
-Run the following checks separately from interactive use.
+Open [127.0.0.1:5173](http://127.0.0.1:5173), choose **Launch app**, then **Connect wallet** and **Use local wallet**. Try this:
+
+1. Deposit 0.25 WETH.
+2. Open Portfolio, borrow 100 USDC and compare the health factor.
+3. Repay with **Max** to clear the loan.
+
+Ctrl+C removes the local chain. [Local setup](docs/local.md) covers ports and a longer walkthrough.
+
+## Tests
+
+| Check | Result |
+| --- | --- |
+| Foundry | 31 tests, including fuzz and stateful suites. The stateful run makes 8,192 calls. |
+| Branch coverage | 35/35 in the pool, 8/8 in the oracle |
+| Browser | 17 Playwright tests, including real transactions on a local chain and axe accessibility checks |
+| Fork | A pinned Base Sepolia fork runs the pool against real Chainlink feeds |
+| Security tooling | Slither, Gitleaks and `npm audit` run in [CI](.github/workflows/ci.yml) |
 
 ```bash
 npm run lint
 npm run build
 npm run contracts
-node --test tests/keeper.node.mjs
-(cd contracts && ../node_modules/.bin/forge coverage --report lcov)
-node scripts/coverage.mjs
+npx playwright install chromium
+npm run local -- --test
 ```
 
-Local validation passed 31 Foundry tests, 17 browser tests, two keeper regressions and a separate pinned fork test. Forge measured 35/35 pool and 8/8 adapter branches. The stateful campaign made 8,192 calls. In a local gas report the successful partial liquidation used 173,348 gas. These figures describe specific test conditions. See [coverage and gas methodology](docs/contracts-tests.md) and [static review](docs/contracts-findings.md).
+[Test methodology and gas figures](docs/contracts-tests.md) · [Review findings](docs/contracts-findings.md)
 
-## Boundaries and deployment
+## Known limits
 
-The fixed manager can change risk, rates and caps immediately or pause new exposure. A bad price, a wrapper or stablecoin depeg, or a gap before liquidators act can harm suppliers. A pause does not stop accrual. There is no reserve fund, guaranteed keeper, proxy upgrade or administrator migration. Study [incident response](docs/threat-model.md) and [open risks](docs/contracts-findings.md).
+- The administrator can change risk settings immediately. There is no timelock.
+- Suppliers can lose money if a price feed fails, USDC loses its peg or nobody liquidates in time. The pool has no reserve fund.
+- The live app runs on Fieldnet, a test network with a single operator who also relays the prices.
 
-The only remote deployment profile is Base Sepolia. It uses test tokens with separately configured external feeds. Follow [deployment and rollback](docs/deploy.md) for credentials, freshness and verification. Never expose a private RPC in a VITE variable. A static build without a public manifest is intentionally unconfigured.
+The [threat model](docs/threat-model.md) covers these in detail.
 
-## Project guide
+## Documentation
 
-[UI design and capture](docs/design.md) · [Architecture graphic](portfolio-assets/architecture.png) · [Liquidation graphic](portfolio-assets/contracts.png) · [Case study](portfolio-assets/case-study.md) · [Portfolio copy](portfolio-assets/copy.md) · [CI](.github/workflows/ci.yml) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changes](CHANGELOG.md)
+| Protocol | App | Operations |
+| --- | --- | --- |
+| [Financial model](docs/protocol.md) | [Live testnet app](docs/live.md) | [Deploy to Base Sepolia](docs/deploy.md) |
+| [Threat model](docs/threat-model.md) | [Offline preview build](docs/hosted.md) | [Security policy](SECURITY.md) |
+| [Contract tests](docs/contracts-tests.md) | [Aave V3 lookup](docs/aave.md) | [Contributing](CONTRIBUTING.md) |
+| [Architecture graphic](portfolio-assets/architecture.png) | [Design notes](docs/design.md) | [Changelog](CHANGELOG.md) |
 
-MIT for original code. Preserve [third-party notices](docs/licensing.md) with distributions. See [LICENSE](LICENSE).
+## License
+
+[MIT](LICENSE). Keep the [third-party notices](docs/licensing.md) when you redistribute the app.
